@@ -4,12 +4,7 @@
 
 在 Windows 任务栏查看 Codex 剩余额度。单击读数查看恢复时间、重置卡和 Token 趋势，右键调整提醒、主题和显示内容。
 
-**Windows 11 x64** · **.NET Framework 4.8+** · **中文界面**
 
-<p align="center">
-  <img src="dist/Preview-Light.png" alt="TOKENER 浅色模式与任务栏双环读数" width="340">
-  <img src="dist/Preview-Dark.png" alt="TOKENER 深色模式与任务栏双环读数" width="340">
-</p>
 
 ## 快速开始
 
