@@ -1,6 +1,6 @@
 # TOKENER
 
-[下载 Windows 安装版](https://github.com/Demiurge1211/TOKENER/releases/latest/download/TOKENERSetup.exe) · [免安装版](https://github.com/Demiurge1211/TOKENER/releases/latest/download/TOKENER.exe) · [Windows 用户自述](https://github.com/Demiurge1211/TOKENER/releases/latest/download/README.txt) · [SHA-256 校验值](https://github.com/Demiurge1211/TOKENER/releases/latest/download/SHA256SUMS.txt)
+[下载 Windows 安装版](https://github.com/Pengluxin/TOKENER/releases/latest/download/TOKENERSetup.exe) · [免安装版](https://github.com/Pengluxin/TOKENER/releases/latest/download/TOKENER.exe) · [Windows 用户自述](https://github.com/Pengluxin/TOKENER/releases/latest/download/README.txt) · [SHA-256 校验值](https://github.com/Pengluxin/TOKENER/releases/latest/download/SHA256SUMS.txt)
 
 在 Windows 任务栏查看 Codex 剩余额度。单击读数查看恢复时间、重置卡和 Token 趋势，右键调整提醒、主题和显示内容。
 
@@ -47,7 +47,7 @@ TOKENER 是独立开发的第三方 Codex 用量工具，与 OpenAI 没有隶属
 ## 安装和使用
 
 1. 2.1.0 独立版适用于 Windows 11 x64 和 .NET Framework 4.8 或更新版本。内置官方 Codex CLI 0.180.0，无需另装 Codex 或 Node.js。请预留约 750 MB 磁盘空间。
-2. 双击 [TOKENERSetup.exe](https://github.com/Demiurge1211/TOKENER/releases/latest/download/TOKENERSetup.exe)，选择“安装”。安装到当前用户的 %LOCALAPPDATA%\Programs\TOKENER，创建开始菜单快捷方式，无需管理员权限。也可直接运行 [TOKENER.exe](https://github.com/Demiurge1211/TOKENER/releases/latest/download/TOKENER.exe) 试用。两个版本共用同一实例和偏好设置。同意隐私协议后会解压并校验组件。已登录的 Codex 用户会直接看到自己的额度。其他用户点击“使用 ChatGPT 登录”，在浏览器完成[官方登录流程](https://developers.openai.com/codex/auth/)。需要有 Codex 使用权限和网络连接。登录状态由本机 Codex 管理，卸载程序不会清除账户凭证。
+2. 双击 [TOKENERSetup.exe](https://github.com/Pengluxin/TOKENER/releases/latest/download/TOKENERSetup.exe)，选择“安装”。安装到当前用户的 %LOCALAPPDATA%\Programs\TOKENER，创建开始菜单快捷方式，无需管理员权限。也可直接运行 [TOKENER.exe](https://github.com/Pengluxin/TOKENER/releases/latest/download/TOKENER.exe) 试用。两个版本共用同一实例和偏好设置。同意隐私协议后会解压并校验组件。已登录的 Codex 用户会直接看到自己的额度。其他用户点击“使用 ChatGPT 登录”，在浏览器完成[官方登录流程](https://developers.openai.com/codex/auth/)。需要有 Codex 使用权限和网络连接。登录状态由本机 Codex 管理，卸载程序不会清除账户凭证。
 3. 点击读数查看详情，右键打开设置。点击刷新按钮或按 F5 立即查询。点击其他位置或按 Esc 收起。点“用量页面”会在默认浏览器打开 [Codex 官方用量页](https://chatgpt.com/codex/settings/usage)。
 4. 右键任务栏读数打开设置。“任务栏”中可选圆环和数字、仅圆环或仅数字，可选择显示周期，开关周期标签和鼠标悬停提示。“详情页”可逐项开关会员、额度、进度条、恢复时间、倒计时、点数、重置卡、Token 曲线、更新时间和用量按钮。关闭曲线后停止请求每日用量。更改实时保存，“恢复默认显示”不会影响通用设置。“通用”中的后台核对间隔可设为 15 秒、30 秒、1 分钟或 2 分钟，默认 30 秒。打开详情时若上次查询已超过 5 秒就会立即核对，保持展开时每 15 秒核对一次。重置倒计时每秒更新。登录 Windows 时启动默认关闭。
 5. 如需退出，右键读数，点击“退出应用”。如需卸载，在 Windows 的“设置 → 应用 → 已安装的应用”里找到“TOKENER”。卸载会移除快捷方式和对应的开机启动项，保留 %LOCALAPPDATA%\TOKENER\settings.json 中的显示偏好。
