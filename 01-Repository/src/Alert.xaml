@@ -8,8 +8,9 @@
   <StackPanel>
    <Grid>
     <TextBlock Name="Heading" Text="TOKENER 提醒" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-    <Button Name="DismissAlert" Content="×" FontSize="18" Foreground="{DynamicResource Muted}" Width="28" Height="26" HorizontalAlignment="Right" Margin="0,-4,-6,0" AutomationProperties.Name="关闭提醒">
-     <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border></ControlTemplate></Button.Template>
+    <Button Name="DismissAlert" Width="28" Height="28" HorizontalAlignment="Right" Margin="0,-4,-6,0" AutomationProperties.Name="关闭提醒" ToolTip="关闭提醒">
+     <Path Width="18" Height="18" Data="M4.5 4.5 L13.5 13.5 M13.5 4.5 L4.5 13.5" Stroke="{DynamicResource Muted}" StrokeThickness="1.55" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+     <Button.Template><ControlTemplate TargetType="Button"><Grid Background="Transparent"><Grid Name="Face" RenderTransformOrigin=".5,.5"><Border Name="Wash" CornerRadius="13" Background="{DynamicResource Text}" Opacity="0" IsHitTestVisible="False"/><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid></Grid></ControlTemplate></Button.Template>
     </Button>
    </Grid>
    <TextBlock Name="AlertMessage" FontSize="13" TextWrapping="Wrap" LineHeight="21" Margin="0,5,0,0" Foreground="{DynamicResource Muted}"/>

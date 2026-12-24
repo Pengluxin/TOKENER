@@ -39,6 +39,8 @@ namespace TOKENER
 
     internal sealed class QuotaSnapshot
     {
+        // Ephemeral process-local identity. Never included in preferences, exports or diagnostics.
+        internal string Scope;
         public ResetSummary Resets { get; set; }
         public DateTime UpdatedUtc { get; set; }
         public string Source { get; set; }
@@ -74,15 +76,15 @@ namespace TOKENER
             return days;
         }
 
-        public static long?[] ReadWeek(DateTime today, int length = 7)
+        public static long?[] ReadWeek(DateTime today, int length = 7, string scope = null)
         {
             try
             {
                 Channel current;
                 lock (Sync) current = channel;
                 if (current == null) return null;
-                var reply = current.Usage();
-                lock (Sync) if (channel != current) return null;
+                var reply = current.Usage(scope);
+                lock (Sync) if (channel != current || (scope!=null && current.Scope!=scope)) return null;
                 return ParseWeek(reply, today, length);
             }
             catch (Exception) { return null; }
@@ -96,12 +98,14 @@ namespace TOKENER
         static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
         internal static volatile bool AllowSessions = false;
-        public static QuotaSnapshot Read()
+        public static QuotaSnapshot Read() => ReadUsing(null);
+
+        internal static QuotaSnapshot ReadUsing(string component,string expectedScope=null,bool allowFallback=true)
         {
             string error = Offline;
             try
             {
-                string path = FindCodex();
+                string path = component ?? FindCodex();
                 if (path == null) error = Missing;
                 else
                 {
@@ -111,24 +115,31 @@ namespace TOKENER
                     // A successful response without Codex windows is authoritative.
                     // Never substitute usage from an older login in this case.
                     if (Value(response, "result") is Json)
-                        return ParseResponse(response) ?? new QuotaSnapshot { Error = Unavailable };
+                    {
+                        var snapshot=ParseResponse(response) ?? new QuotaSnapshot { Error = Unavailable };
+                        snapshot.Scope=Value(response,"localScope") as string;
+                        return snapshot;
+                    }
 
+                    string scope=Value(response,"localScope") as string;
                     var rpcError = Value(response, "error") as Json;
                     var reason = Text(Value(rpcError, "data") as Json, "reason");
                     if (reason == "usageUnavailable")
-                        return new QuotaSnapshot { Error = Unavailable };
+                        return new QuotaSnapshot { Error = Unavailable, Scope=scope };
                     string detail = Text(rpcError, "message") ?? "";
                     if (detail.IndexOf("login", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         detail.IndexOf("sign in", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         detail.IndexOf("unauthorized", StringComparison.OrdinalIgnoreCase) >= 0)
                         return SignedOut();
+                    if (scope!=null && expectedScope!=null && scope!=expectedScope)
+                        return new QuotaSnapshot { Scope=scope, Error=Offline };
                 }
             }
             catch (InvalidDataException) { return new QuotaSnapshot { Error = "组件校验失败，请重新下载完整安装包。" }; }
             catch (UnauthorizedAccessException) { error = "无法访问 Codex 组件，请检查当前用户的文件权限。"; }
             catch (IOException) { error = "请检查磁盘可用空间和网络连接，然后点击刷新。"; }
             catch (Exception) { /* Never expose raw server messages or paths in the panel. */ }
-            if (!AllowSessions) return new QuotaSnapshot { Error=error };
+            if (!allowFallback || !AllowSessions) return new QuotaSnapshot { Error=error };
             var cached = ReadLocal();
             return cached.Error == null ? cached : new QuotaSnapshot { Error = error };
         }
@@ -137,7 +148,7 @@ namespace TOKENER
         {
             NeedsLogin = true, Error = apiKey ?
                 "当前 Codex 使用 API 密钥。继续登录将把本机 Codex 切换为 ChatGPT 账户。" :
-                "请使用自己的 ChatGPT 账户登录。登录后，任务栏将显示你的 Codex 剩余额度。"
+                "登录后，即可在任务栏查看 Codex 剩余额度。"
         };
 
         static string bundledPath;
@@ -148,9 +159,16 @@ namespace TOKENER
             using (var payload = assembly.GetManifestResourceStream("codex.gz"))
             {
                 if (payload == null) return null;
-                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "TOKENER", "runtime-0.180.0-x64");
+                string local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string root=Path.Combine(local,"TOKENER");
+                string here=Path.GetDirectoryName(assembly.Location);
+                if (!string.Equals(here,Path.Combine(local,"Programs","TOKENER"),StringComparison.OrdinalIgnoreCase))
+                    using (var registration=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\TOKENER"))
+                        if (string.Equals(here,registration?.GetValue("InstallLocation") as string,StringComparison.OrdinalIgnoreCase))
+                            root=here;
+                var dir=Path.Combine(root,"runtime-0.180.0-x64");
                 Directory.CreateDirectory(dir);
+                if ((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0) throw new IOException("运行组件目录不能是链接。");
                 var exe = Path.Combine(dir, "codex.exe");
                 bool Valid(string path)
                 {
@@ -238,10 +256,23 @@ namespace TOKENER
 
         // The meter keeps one stdio connection. One-shot callers close it after reading.
         public static event Action<QuotaSnapshot> Updated;
+        public static event Action AccountChanged;
         static readonly object Sync = new object();
         static Channel channel;
         static bool stopped;
         static Process login;
+        static readonly byte[] sessionKey = Guid.NewGuid().ToByteArray();
+
+        internal static string AccountScope(Json state,string fallback)
+        {
+            var info=Value(state,"account") as Json;
+            string id=Text(state,"userId");
+            if (string.IsNullOrEmpty(id)) id=Text(info,"email");
+            if (string.IsNullOrEmpty(id)) return fallback;
+            using (var tag=new HMACSHA256(sessionKey))
+                return Convert.ToBase64String(tag.ComputeHash(Encoding.UTF8.GetBytes(
+                    id.Length.ToString(Invariant)+":"+id+Text(info,"workspaceName"))));
+        }
 
         public static bool Login()
         {
@@ -310,7 +341,7 @@ namespace TOKENER
             try
             {
                 var answer = current.Query();
-                keep = answer != null && !answer.ContainsKey("needsLogin") && Updated != null;
+                keep = Value(answer,"result") is Json && Updated != null;
                 return answer;
             }
             finally
@@ -335,6 +366,9 @@ namespace TOKENER
             volatile TaskCompletionSource<Json> pending;
             volatile int requestId;
             volatile bool closed;
+            internal volatile string Scope;
+            readonly string anonymous = Guid.NewGuid().ToString("N");
+            volatile int revision;
             public bool Dead => closed || process.HasExited;
 
             public Channel(string path)
@@ -364,8 +398,19 @@ namespace TOKENER
                     var message = serializer.DeserializeObject(e.Data) as Json;
                     if (Value(message,"id") is int id && id == requestId && !message.ContainsKey("method"))
                         pending?.TrySetResult(message);
-                    else if (ParseNotice(message) is QuotaSnapshot update && !closed)
+                    else if (Text(message,"method")=="account/updated" &&
+                        Text(Value(message,"params") as Json,"reason")!="workspaceRoutingReady")
+                    {
+                        bool active=Scope!=null;
+                        Scope=null;
+                        revision++;
+                        if (active) AccountChanged?.Invoke();
+                    }
+                    else if (Scope!=null && ParseNotice(message) is QuotaSnapshot update && !closed)
+                    {
+                        update.Scope=Scope;
                         Updated?.Invoke(update);
+                    }
                 }
                 catch (Exception) { /* Ignore unrelated or incomplete notifications. */ }
             }
@@ -380,10 +425,13 @@ namespace TOKENER
                 return reply.Task.Wait(Math.Max(0, TimeoutMs - (int)timer.ElapsedMilliseconds)) ? reply.Task.Result : null;
             }
 
-            public Json Usage()
+            public Json Usage(string expectedScope)
             {
                 lock (this)
+                {
+                    if (Scope==null || (expectedScope!=null && Scope!=expectedScope)) return null;
                     return Send("account/usage/read", @",""params"":{}", Stopwatch.StartNew());
+                }
             }
 
             public Json Query()
@@ -393,25 +441,31 @@ namespace TOKENER
                     var timer = Stopwatch.StartNew();
                     if (requestId == 0)
                     {
-                        var init = Send("initialize", @",""params"":{""clientInfo"":{""name"":""TOKENER"",""title"":""TOKENER"",""version"":""2.1.0""}}", timer);
+                        var init = Send("initialize", @",""params"":{""clientInfo"":{""name"":""TOKENER"",""title"":""TOKENER"",""version"":""3.0.5""}}", timer);
                         if (Value(init,"result") == null) return null;
                         process.StandardInput.WriteLine(@"{""method"":""initialized""}");
-                        var auth = Send("account/read", @",""params"":{""refreshToken"":false}", timer);
-                        if (Value(auth, "result") is Json state && state.ContainsKey("account"))
-                        {
-                            var accountInfo = Value(state, "account") as Json;
-                            if (accountInfo == null || Text(accountInfo,"type") == "apiKey")
-                                return new Json { ["needsLogin"] = true, ["accountType"] = Text(accountInfo,"type") };
-                        }
+                    }
+                    // Check on every poll. Two different accounts can have exactly the same tier.
+                    var auth = Send("account/read", @",""params"":{""refreshToken"":false}", timer);
+                    int start=revision;
+                    if (!(Value(auth,"result") is Json state)) return null;
+                    var accountInfo=Value(state,"account") as Json;
+                    if (accountInfo==null || Text(accountInfo,"type")=="apiKey")
+                        return new Json { ["needsLogin"]=true, ["accountType"]=Text(accountInfo,"type") };
+                    string current=AccountScope(state,anonymous);
+                    if (Scope!=null && Scope!=current)
+                    {
+                        Scope=null;
+                        AccountChanged?.Invoke();
                     }
                     var reply = Send("account/rateLimits/read", @",""params"":{""excludeResetCreditDetails"":false}",timer);
-                    if (Value(reply,"result") is Json result && ParseResponse(reply)?.Plan == null &&
-                        timer.ElapsedMilliseconds < TimeoutMs - 2000)
+                    if (revision!=start) return null;
+                    if (reply==null) reply=new Json();
+                    reply["localScope"]=current;
+                    if (Value(reply,"result") is Json result)
                     {
-                        // Ask only when the quota bucket omits the tier. Keep just the plan code.
-                        var account = Send("account/read", @",""params"":{""refreshToken"":false}", timer);
-                        var info = Value(Value(account,"result") as Json,"account") as Json;
-                        if (Text(info,"type") == "chatgpt") result["accountPlan"] = Text(info,"planType");
+                        Scope=current;
+                        if (Text(accountInfo,"type")=="chatgpt") result["accountPlan"]=Text(accountInfo,"planType");
                     }
                     return reply;
                 }

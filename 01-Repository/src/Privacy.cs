@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Reflection;
 using System.Windows;
@@ -8,7 +8,7 @@ namespace TOKENER
 {
     internal static class Privacy
     {
-        internal const int Revision = 1;
+        internal const int Revision = 2;
 
         internal static Window Create(Preferences prefs)
         {
@@ -65,6 +65,7 @@ namespace TOKENER
             }
             accept.Click+=(s,e)=>Finish(true);
             reject.Click+=(s,e)=>Finish(false);
+            Motion.Wire(dialog);
             return dialog;
         }
     }

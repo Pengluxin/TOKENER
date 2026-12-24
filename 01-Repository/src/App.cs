@@ -11,13 +11,12 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 
 [assembly: AssemblyTitle("TOKENER")]
 [assembly: AssemblyProduct("TOKENER")]
 [assembly: AssemblyDescription("TOKENER 任务栏用量工具")]
-[assembly: AssemblyVersion("2.1.0.0")]
-[assembly: AssemblyFileVersion("2.1.0.0")]
+[assembly: AssemblyVersion("3.0.5.0")]
+[assembly: AssemblyFileVersion("3.0.5.0")]
 
 namespace TOKENER
 {
@@ -45,14 +44,16 @@ namespace TOKENER
                     app.Startup += (s,e) => {
                         Visuals.Initialize();
                         var options=Preferences.Read();
+                        Motion.Enabled=options.Animations;
                         Visuals.ApplyAppearance(options);
-                        if (options.Consent != Privacy.Revision && Privacy.Create(options).ShowDialog()!=true)
+                        bool onboarding=options.Consent!=Privacy.Revision;
+                        if (onboarding && Privacy.Create(options).ShowDialog()!=true)
                         {
                             app.Shutdown();
                             return;
                         }
                         meter = new Meter(options);
-                        meter.Start(open);
+                        meter.Start(open || onboarding);
                     };
                     var a = ThreadPool.RegisterWaitForSingleObject(stop, (s,t) => app.Dispatcher.BeginInvoke(new Action(app.Shutdown)), null, -1, true);
                     var b = ThreadPool.RegisterWaitForSingleObject(activate, (s,t) => app.Dispatcher.BeginInvoke(new Action(() => meter?.Open(false))), null, -1, false);
@@ -70,6 +71,8 @@ namespace TOKENER
 
     internal sealed partial class Meter
     {
+        readonly Motion.Flyout panelMotion = new Motion.Flyout(), alertMotion = new Motion.Flyout();
+        internal const double ContentWidth = 336; // 428 less shadow, border and horizontal padding
         readonly Preferences prefs;
         readonly Window badge = Visuals.Load<Window>("Badge.xaml");
         readonly Window panel = Visuals.Load<Window>("Panel.xaml");
@@ -86,10 +89,11 @@ namespace TOKENER
         DateTime weekEnd, weekChecked;
         bool loadingWeek, weekError;
         int weekGeneration;
-        bool busy, settings, viewingCards;
+        bool busy;
         bool signingIn;
         bool readingEvents;
-        int recordsChanged;
+        int recordsChanged, watcherFailed;
+        DateTime retryWatcher;
         DateTime nextRead;
         System.IO.FileSystemWatcher watcher;
         T P<T>(string name) where T : class => panel.Find<T>(name);
@@ -108,29 +112,24 @@ namespace TOKENER
             badge.MouseLeave += (s,e) => Highlight();
             surface.Click += (s,e) => Toggle(false);
             badge.MouseRightButtonUp += (s,e) => Toggle(true);
-            panel.Deactivated += (s,e) => ClosePanel();
+            panel.Deactivated += (s,e) => { if (!dialogOpen) ClosePanel(); };
             panel.SizeChanged += (s,e) => { if (panel.IsVisible) placement.PlacePanel(panel); };
-            panel.PreviewKeyDown += (s,e) => {
-                if (e.Key == Key.Escape) ClosePanel();
-                if (e.Key == Key.F5) Refresh();
-                if (e.Key == Key.Back && !(e.OriginalSource is TextBox) && (settings || viewingCards || analyzing)) ChangePage(false);
-            };
+            SetupConfirmation();
+            panel.PreviewKeyDown += PanelKey;
             P<Button>("Refresh").Click += (s,e) => Refresh();
             P<Button>("Login").Click += (s,e) => SignIn();
-            P<Button>("Settings").Click += (s,e) => ChangePage(true);
+            P<Button>("WelcomeSettings").Click += (s,e) => {
+                P<RadioButton>("TabGeneral").IsChecked=true;
+                EnterPage(View.Preferences);
+            };
+            P<Button>("Settings").Click += (s,e) => EnterPage(View.Preferences);
             P<Button>("ShowCards").Click += (s,e) => {
-                P<ScrollViewer>("CardScroll").ScrollToTop();
-                viewingCards = true;
-                P<DockPanel>("Details").ShowPart(false);
-                P<DockPanel>("CardsPage").ShowPart(true);
-                RenderCards();
-                panel.UpdateLayout();
-                placement.PlacePanel(panel);
+                EnterPage(View.CardsPage);
                 if ((DateTime.UtcNow - lastPoll).TotalSeconds >= 5) Refresh();
             };
-            P<Button>("CardsBack").Click += (s,e) => ChangePage(false);
+            P<Button>("CardsBack").Click += (s,e) => Back();
             P<Button>("CardsRefresh").Click += (s,e) => Refresh();
-            P<Button>("Back").Click += (s,e) => ChangePage(false);
+            P<Button>("Back").Click += (s,e) => Back();
             P<Button>("Exit").Click += (s,e) => Application.Current.Shutdown();
             P<Button>("Dismiss").Click += (s,e) => ClosePanel();
             P<Button>("Usage").Click += (s,e) => {
@@ -140,14 +139,17 @@ namespace TOKENER
             var tabs = P<UniformGrid>("Sections");
             foreach (RadioButton tab in tabs.Children)
                 tab.Checked += (s,e) => {
-                    P<ScrollViewer>("SettingsScroll").ScrollToTop();
+                    Motion.Top(P<ScrollViewer>("SettingsScroll"));
                     P<StackPanel>("BarOptions").ShowPart(tab.Name == "TabBar");
                     P<StackPanel>("DetailOptions").ShowPart(tab.Name == "TabDetail");
                     P<StackPanel>("AlertOptions").ShowPart(tab.Name == "TabAlerts");
                     bool look = tab.Name == "TabLook";
                     P<StackPanel>("LookOptions").ShowPart(look);
+                    P<Button>("Defaults").ShowPart(look || tab.Name=="TabBar" || tab.Name=="TabDetail");
+                    P<TextBlock>("Version").ShowPart(tab.Name=="TabGeneral");
                     P<Button>("Defaults").Content = look ? "恢复默认外观" : "恢复默认显示";
                     P<StackPanel>("GeneralOptions").ShowPart(tab.Name == "TabGeneral");
+                    Motion.Enter(P<ScrollViewer>("SettingsScroll"));
                 };
             var switches = P<StackPanel>("BarOptions").Children.OfType<CheckBox>()
                 .Concat(P<StackPanel>("DetailOptions").Children.OfType<CheckBox>()).ToList();
@@ -169,6 +171,8 @@ namespace TOKENER
                     Select("Palette",0);
                     Select("BadgeSize",1);
                     Select("Weight",1);
+                    Select("Direction",0);
+                    Confirm("已恢复默认外观");
                     return;
                 }
                 prefs.Hidden.Clear();
@@ -176,10 +180,14 @@ namespace TOKENER
                 ((RadioButton)P<UniformGrid>("Format").Children[0]).IsChecked = true;
                 ((RadioButton)P<UniformGrid>("Mode").Children[0]).IsChecked = true;
                 SaveOptions();
+                Confirm("已恢复默认显示");
             };
             P<Button>("PrivacyButton").Click += (s,e) => {
                 ClosePanel();
-                var result=Privacy.Create(prefs).ShowDialog();
+                bool? result;
+                dialogOpen=true;
+                try { result=Privacy.Create(prefs).ShowDialog(); }
+                finally { dialogOpen=false; }
                 if (prefs.Consent != Privacy.Revision) { Application.Current.Shutdown(); return; }
                 if (result==true) ConfigureSessions();
                 Open(true);
@@ -187,9 +195,20 @@ namespace TOKENER
             SetupAppearance();
             SetupAnalysis();
             SetupAlerts();
+            SetupGoals();
+            SetupInbox();
+            SetupSync();
+            SetupShortcuts();
             SetupOptions("Format", prefs.Format, i => prefs.Format = i);
             SetupOptions("Mode", prefs.Mode, i => prefs.Mode = i);
             SetupOptions("Delay", prefs.SyncRate, i => prefs.SyncRate = i);
+            var animations=P<CheckBox>("AnimateUI");
+            animations.IsChecked=prefs.Animations;
+            animations.Click+=(s,e)=>{
+                Motion.Enabled=prefs.Animations=animations.IsChecked==true;
+                SaveOptions();
+                if (Motion.Active) Motion.Enter(P<StackPanel>("GeneralOptions"));
+            };
             var start = P<CheckBox>("AutoStart");
             start.Click += (s,e) => {
                 try { Preferences.StartOnLogin = start.IsChecked == true; }
@@ -199,6 +218,9 @@ namespace TOKENER
                     MessageBox.Show("无法更改登录启动选项，请检查 Windows 启动应用设置。", "TOKENER");
                 }
             };
+            Motion.Wire(panel);
+            Motion.Wire(popup);
+            Motion.Wire(badge);
             clock.Tick += (s,e) => Tick();
         }
 
@@ -211,7 +233,7 @@ namespace TOKENER
                 var pair = new StackPanel { Orientation=Orientation.Horizontal };
                 foreach (string key in new[]{"SwatchA","SwatchB"})
                 {
-                    var dot=new System.Windows.Shapes.Ellipse { Width=17, Height=17, Margin=new Thickness(1,0,1,0) };
+                    var dot=new System.Windows.Shapes.Ellipse { Width=14, Height=14, Margin=new Thickness(1,0,1,0) };
                     dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,key+i);
                     pair.Children.Add(dot);
                 }
@@ -219,11 +241,90 @@ namespace TOKENER
                 AutomationProperties.SetName(swatch,Visuals.Palettes[i][0]);
                 group.Children.Add(swatch);
             }
+            var quick=P<UniformGrid>("QuickView");
+            foreach (RadioButton choice in quick.Children)
+                choice.Click+=(s,e)=>{
+                    var target=P<UniformGrid>(quick.Tag as string ?? "Format");
+                    ((RadioButton)target.Children[quick.Children.IndexOf(choice)]).IsChecked=true;
+                };
+            void Link(string alias,string original)
+            {
+                var toggle=P<CheckBox>(alias);
+                toggle.Click+=(s,e)=>{
+                    var option=P<CheckBox>(original);
+                    option.IsChecked=toggle.IsChecked;
+                    option.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                };
+            }
+            Link("QuickMonth","OptMonth");
+            Link("QuickPlan","OptPlan");
+            P<CheckBox>("QuickCredits").Click+=(s,e)=>{
+                prefs.MaskBalance=P<CheckBox>("QuickCredits").IsChecked!=true;
+                SaveOptions();
+            };
             SetupOptions("Theme",prefs.Theme,i=>prefs.Theme=i);
             SetupOptions("Palette",prefs.Palette,i=>prefs.Palette=i);
             SetupOptions("BadgeSize",prefs.BadgeSize,i=>prefs.BadgeSize=i);
             SetupOptions("Weight",prefs.Weight,i=>prefs.Weight=i);
-            P<System.Windows.Shapes.Rectangle>("BadgePreview").Fill = new VisualBrush(surface) { Stretch=Stretch.None };
+            SetupOptions("Direction",prefs.Counterclockwise ? 1 : 0,i=>prefs.Counterclockwise=i==1);
+            var preview=new VisualBrush(surface) { Stretch=Stretch.None };
+            P<System.Windows.Shapes.Rectangle>("BadgePreview").Fill=preview;
+            P<System.Windows.Shapes.Rectangle>("BarPreview").Fill=preview;
+        }
+
+        void RenderMembership(QuotaWindow p,QuotaWindow s,bool credits,bool estimated)
+        {
+            var single=p ?? s;
+            bool has=single!=null, dual=p!=null && s!=null;
+            bool canEstimate=has && !dual && single.Minutes<28*1440;
+            string plan=data?.Plan ?? "";
+            string key=plan.ToLowerInvariant();
+            bool workspace=key.Contains("business") || key.Contains("enterprise") || key=="team" || key.StartsWith("edu") || key=="ent26";
+            bool basic=key=="free" || key=="go";
+            bool showMode=dual && !basic && !key.StartsWith("pro");
+            bool amount=credits && data.Credits!="不限" && data.Credits!="可用";
+            var title=P<TextBlock>("LookPlan");
+            title.Text=plan.Length>0 ? plan : data?.NeedsLogin==true ? "尚未登录" : data==null ? "正在同步" : "当前账户";
+            title.ToolTip=title.Text;
+            string a=QuotaRow.Duration(single,p!=null ? 1 : 2,false);
+            string b=QuotaRow.Duration(s,2,false);
+            P<TextBlock>("LookKind").Text=dual ? a+" · "+b :
+                has ? a+(estimated ? (prefs.MonthlyGoal>0 ? " · 月预算" : " · 月估") : " · 单周期") :
+                credits ? (amount ? "点数余额" : "点数"+data.Credits) :
+                data?.NeedsLogin==true ? "登录后自动匹配" : "暂无额度数据";
+            var quick=P<UniformGrid>("QuickView");
+            quick.Tag=showMode ? "Mode" : "Format";
+            P<RadioButton>("QuickAll").Content=showMode ? "双周期" : "圆环和数字";
+            P<RadioButton>("QuickFirst").Content=showMode ? a : "仅圆环";
+            P<RadioButton>("QuickSecond").Content=showMode ? b : "仅数字";
+            ((RadioButton)quick.Children[showMode ? prefs.Mode : prefs.Format]).IsChecked=true;
+            P<Border>("QuickGroup").ShowPart(has && (!canEstimate || basic || workspace));
+            var month=P<CheckBox>("QuickMonth");
+            month.ShowPart(canEstimate);
+            month.IsChecked=prefs.Shows("Month") && prefs.Shows("Tokens");
+            month.IsEnabled=prefs.Shows("Tokens");
+            month.Content=(prefs.Format==2 ? "显示" : "内环显示")+(prefs.MonthlyGoal>0 ? "每月个人预算" : "本月估算");
+            P<CheckBox>("QuickCredits").ShowPart(amount);
+            P<CheckBox>("QuickCredits").Content=has ? "悬停提示显示具体余额" : "任务栏显示具体余额";
+            P<CheckBox>("QuickCredits").IsChecked=!prefs.MaskBalance;
+            P<CheckBox>("QuickPlan").ShowPart(workspace);
+            P<CheckBox>("QuickPlan").IsChecked=prefs.Shows("Plan");
+            var note=P<TextBlock>("LookNote");
+            note.Text=canEstimate && !prefs.Shows("Tokens") ? "在详情页开启 Token 曲线后可使用月度读数。" :
+                canEstimate && prefs.Shows("Month") && !estimated ? "每日数据充足后会显示月度读数。" :
+                !has && credits ? "点数账户使用文字读数，配色应用于 Token 图表。" :
+                !has && data!=null && !data.NeedsLogin ? "获取到周期或点数后会显示对应选项。" : "";
+            note.ShowPart(note.Text.Length>0);
+            P<TextBlock>("PaletteTitle").Text=has ? (prefs.Format==2 ? "进度条与图表配色" : "圆环与图表配色") : "图表配色";
+            for (int i=1;i<=2;i++)
+            {
+                P<TextBlock>("RingLabel"+i).ShowPart(has && prefs.Format!=2);
+                P<Border>("RingControl"+i).ShowPart(has && prefs.Format!=2);
+            }
+            P<TextBlock>("FormatTitle").ShowPart(has);
+            ((Border)P<UniformGrid>("Format").Parent).ShowPart(has);
+            P<CheckBox>("OptLabels").ShowPart(has);
+            P<CheckBox>("OptMonth").ShowPart(canEstimate);
         }
 
         double Zoom => prefs.BadgeSize==0 ? .875 : prefs.BadgeSize==2 ? 1.125 : 1;
@@ -239,8 +340,8 @@ namespace TOKENER
             var a = prefs.Alerts;
             QuotaWindow.WarningPercent = a.Red;
             Taskbar.Prepare(popup,true);
-            popup.Find<Button>("DismissAlert").Click += (s,e) => popup.Hide();
-            popup.MouseLeftButtonUp += (s,e) => { popup.Hide(); Open(false); };
+            popup.Find<Button>("DismissAlert").Click += (s,e) => alertMotion.Hide(popup);
+            popup.MouseLeftButtonUp += (s,e) => { alertMotion.Hide(popup); Open(false); };
             P<Button>("TryAlert").Click += (s,e) => ShowAlert("5 小时额度剩余 " + a.Levels[1] +
                 "%，" + DateTime.Now.AddMinutes(50).ToString("HH:mm") + " 重置",true);
             void ToggleAlert(string name, bool value, Action<bool> setter)
@@ -259,49 +360,90 @@ namespace TOKENER
             ToggleAlert("AlertFullscreen",a.Fullscreen,x => a.Fullscreen=x);
             ToggleAlert("AlertQuiet",a.Quiet,x => a.Quiet=x);
             var boxes = new[]{"Level1","Level2","Level3","WarnRed","QuietStart","QuietEnd"}.Select(P<TextBox>).ToArray();
+            var error=P<TextBlock>("AlertError");
+            var hoursError=P<TextBlock>("QuietError");
+            bool filling=false;
             void Populate()
             {
-                for (int i=0;i<3;i++) boxes[i].Text = a.Levels[i].ToString();
-                boxes[3].Text = a.Red.ToString();
-                boxes[4].Text = a.Start;
-                boxes[5].Text = a.End;
-                P<TextBlock>("AlertError").ShowPart(false);
+                filling=true;
+                for (int i=0;i<3;i++) boxes[i].Text=a.Levels[i].ToString();
+                boxes[3].Text=a.Red.ToString();
+                boxes[4].Text=a.Start;
+                boxes[5].Text=a.End;
+                foreach (var box in boxes) Visuals.FieldError(box,null);
+                error.ShowPart(false);
+                hoursError.ShowPart(false);
+                filling=false;
             }
             Populate();
-            void Commit()
+            void Commit(bool save=true)
             {
-                var numbers = boxes.Take(4).Select(b => int.TryParse(b.Text,out int n) ? n : 0).ToArray();
-                string start = boxes[4].Text, end = boxes[5].Text;
-                var error = P<TextBlock>("AlertError");
-                bool valid = numbers.All(n => n > 0 && n < 100) && numbers[0] > numbers[1] && numbers[1] > numbers[2];
-                error.Text = !valid ? "百分比填 1–99，三档从大到小排列" :
-                    (!AlertOptions.Time(start,out _) || !AlertOptions.Time(end,out _) || start == end) ?
-                    "请用 24 小时制 HH:mm，起止时间需不同" : "";
-                error.ShowPart(error.Text.Length != 0);
-                if (error.Text.Length != 0) return;
-                var levels = numbers.Take(3).ToArray();
-                if (a.Levels.SequenceEqual(levels) && numbers[3]==a.Red && start==a.Start && end==a.End) return;
-                a.Levels=levels;
-                QuotaWindow.WarningPercent = a.Red = numbers[3];
-                a.Start=start;
-                a.End=end;
-                SaveOptions();
+                int[] numbers=boxes.Take(4).Select(b=>int.TryParse(b.Text,out int n) ? n : 0).ToArray();
+                bool Valid(int i)=>numbers[i]>0 && numbers[i]<100;
+                const string range="百分比应为 1 至 99 之间的整数。";
+                const string order="三个提醒阈值应从大到小排列，例如 20、10、5。";
+                bool levelsValid=Valid(0) && Valid(1) && Valid(2);
+                bool left=levelsValid && numbers[0]<=numbers[1];
+                bool right=levelsValid && numbers[1]<=numbers[2];
+                for (int i=0;i<4;i++)
+                {
+                    bool conflict=(i<=1 && left) || ((i==1 || i==2) && right);
+                    Visuals.FieldError(boxes[i],!Valid(i) ? range : conflict ? order : null);
+                }
+                error.Text=!levelsValid || !Valid(3) ? range : left || right ? order : "";
+                error.ShowPart(error.Text.Length>0);
+
+                string start=boxes[4].Text, end=boxes[5].Text;
+                bool from=AlertOptions.Time(start,out _),to=AlertOptions.Time(end,out _);
+                const string time="请使用 24 小时制，例如 22:00。";
+                const string equal="勿扰的开始和结束时间不能相同。";
+                string same=from && to && start==end ? equal : null;
+                Visuals.FieldError(boxes[4],from ? same : time);
+                Visuals.FieldError(boxes[5],to ? same : time);
+                hoursError.Text=from && to ? same ?? "" : time;
+                hoursError.ShowPart(hoursError.Text.Length>0);
+                if (!save) return;
+
+                // A partially edited time must not discard a valid threshold (or vice versa).
+                bool changed=false;
+                if (levelsValid && !left && !right && !a.Levels.SequenceEqual(numbers.Take(3)))
+                {
+                    a.Levels=numbers.Take(3).ToArray();
+                    changed=true;
+                }
+                if (Valid(3) && numbers[3]!=a.Red)
+                {
+                    QuotaWindow.WarningPercent=a.Red=numbers[3];
+                    changed=true;
+                }
+                if (hoursError.Text.Length==0 && (a.Start!=start || a.End!=end))
+                {
+                    a.Start=start;
+                    a.End=end;
+                    changed=true;
+                }
+                if (changed) SaveOptions();
             }
             foreach (var box in boxes)
             {
-                box.LostKeyboardFocus += (s,e) => Commit();
-                box.KeyDown += (s,e) => { if (e.Key == Key.Enter) { Commit(); e.Handled=true; } };
+                box.LostKeyboardFocus+=(s,e)=>Commit();
+                box.KeyDown+=(s,e)=>{ if (e.Key==Key.Enter) { Commit(); e.Handled=true; } };
+                box.TextChanged+=(s,e)=>{
+                    if (!filling && (error.Visibility==Visibility.Visible || hoursError.Visibility==Visibility.Visible))
+                        Commit(false);
+                };
             }
             panel.IsVisibleChanged += (s,e) => { if (!panel.IsVisible) { Commit(); Populate(); } };
         }
 
         void ShowAlert(string message, bool sample)
         {
+            if (prefs.Presenting) return;
             preview = sample;
             popup.Find<TextBlock>("Heading").Text = sample ? "TOKENER 提醒 · 预览" : "TOKENER 提醒";
             popup.Find<TextBlock>("AlertMessage").Text = message;
             hideAt = DateTime.UtcNow.AddSeconds(8);
-            popup.Show();
+            alertMotion.Show(popup);
             popup.UpdateLayout();
             placement.PlaceAlert(popup,panel);
         }
@@ -309,10 +451,9 @@ namespace TOKENER
         void CheckAlerts()
         {
             if (!clock.IsEnabled) return;
-            if (data?.NeedsLogin == true) { alerts = new Alerts(); popup.Hide(); return; }
+            if (data?.NeedsLogin == true) { alerts = new Alerts(); alertMotion.Hide(popup); return; }
             var lines = alerts.Observe(data,prefs.Alerts,DateTime.UtcNow);
-            if (lines.Count > 0 && !prefs.Alerts.Muted(DateTime.Now,placement.Fullscreen))
-                ShowAlert(string.Join(Environment.NewLine,lines),false);
+            Notify(lines);
         }
 
         void SetupOptions(string name, int selected, Action<int> change)
@@ -329,32 +470,58 @@ namespace TOKENER
         void SaveOptions()
         {
             if (Visuals.ApplyAppearance(prefs)) DrawWeek();
+            if (clock.IsEnabled && BackgroundStats) FetchWeek();
             try { prefs.Save(); }
             catch (Exception) { MessageBox.Show("无法保存偏好，此更改仅本次有效。", "TOKENER"); }
             Render();
             placement.Update();
         }
 
+        Tray tray;
+        internal Tray CreateTray()
+        {
+            void Dispatch(Action action) => panel.Dispatcher.BeginInvoke(action);
+            return new Tray(()=>Dispatch(()=>Open(false)),()=>Dispatch(Refresh),
+                ()=>Dispatch(()=>Open(true)),()=>Dispatch(()=>{
+                    var option=P<CheckBox>("OptBadge");
+                    option.IsChecked=!prefs.Shows("Badge");
+                    option.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                }),()=>Dispatch(()=>SetPresentation(!prefs.Presenting)),
+                ()=>Dispatch(()=>PauseAlerts(inbox.Paused(DateTime.UtcNow) ? 0 : 60)),
+                ()=>Dispatch(()=>Application.Current.Shutdown()));
+        }
+
         public void Start(bool open)
         {
+            tray=CreateTray();
+            tray.Show();
             Render();
             placement.Update();
             QuotaReader.Updated += OnNotice;
+            QuotaReader.AccountChanged += AccountChanged;
             Application.Current.Exit += (s,e) => {
+                clock.Stop();
+                shortcuts.Dispose();
+                tray.Dispose();
                 watcher?.Dispose();
                 QuotaReader.Updated -= OnNotice;
+                QuotaReader.AccountChanged -= AccountChanged;
                 QuotaReader.Stop();
             };
+            Motion.Enabled=prefs.Animations;
             ConfigureSessions();
             clock.Start();
             Refresh();
+            if (prefs.Presenting) ChangePage(false);
             if (open) Open(false);
         }
 
         void OnNotice(QuotaSnapshot update)
         {
             badge.Dispatcher.BeginInvoke(new Action(() => {
-                if (data?.UpdatedUtc >= update.UpdatedUtc) return;
+                if (data?.UpdatedUtc >= update.UpdatedUtc || requireOnline || data==null ||
+                    update.Scope==null || update.Scope!=accountScope || data.Scope!=update.Scope) return;
+                if (update.Plan==null) update.Plan=data.Plan;
                 if (update.Resets == null && (update.Plan == null || data?.Plan == update.Plan))
                     update.Resets = data?.Resets;
                 data = update;
@@ -371,6 +538,7 @@ namespace TOKENER
             watcher?.Dispose();
             watcher=null;
             Interlocked.Exchange(ref recordsChanged,0);
+            Interlocked.Exchange(ref watcherFailed,0);
             if (QuotaReader.AllowSessions) WatchUsage();
             else if (data?.Source=="本地记录" || data?.Source=="会话更新")
             {
@@ -382,6 +550,9 @@ namespace TOKENER
 
         void WatchUsage()
         {
+            retryWatcher=DateTime.UtcNow.AddMinutes(1);
+            watcher?.Dispose();
+            watcher=null;
             try
             {
                 watcher = new System.IO.FileSystemWatcher(QuotaReader.SessionFolder(), "rollout-*.jsonl") {
@@ -390,10 +561,11 @@ namespace TOKENER
                 };
                 watcher.Created += (s,e) => Interlocked.Exchange(ref recordsChanged, 1);
                 watcher.Changed += (s,e) => Interlocked.Exchange(ref recordsChanged, 1);
+                watcher.Error += (s,e) => Interlocked.Exchange(ref watcherFailed,1);
                 watcher.EnableRaisingEvents = true;
 
             }
-            catch (Exception) { watcher?.Dispose(); } // Periodic account queries remain available.
+            catch (Exception) { watcher?.Dispose(); watcher=null; } // Periodic account queries remain available.
         }
 
         async void ReadUsageEvent()
@@ -431,6 +603,7 @@ namespace TOKENER
                 update.Credits = update.Credits ?? previous.Credits;
                 update.Resets = previous.Resets;
                 update.Source = "会话更新";
+                update.Scope=previous.Scope;
                 data = update;
                 CheckAlerts();
                 Render();
@@ -441,8 +614,26 @@ namespace TOKENER
         void Tick()
         {
             var now = DateTime.UtcNow;
-            if (popup.IsVisible && (now >= hideAt || (!preview && prefs.Alerts.Muted(now.ToLocalTime(),placement.Fullscreen))))
-                popup.Hide();
+            if (popup.IsVisible && (now >= hideAt || (!preview && Muted(now))))
+                alertMotion.Hide(popup);
+            if (QuotaReader.AllowSessions && now>=retryWatcher && (watcher==null || Interlocked.Exchange(ref watcherFailed,0)!=0))
+                WatchUsage();
+            if (now>=nextInboxTick)
+            {
+                nextInboxTick=now.AddSeconds(1);
+                if (inbox.ExpireUndo(now)) DrawInbox();
+                else UpdateMuteState(now);
+                if (panel.IsVisible && page==View.SyncPage) DrawSync();
+            }
+            if (calendarDay!=DateTime.Today)
+            {
+                calendarDay=DateTime.Today;
+                ResetStats();
+                weekEnd=calendarDay;
+                Render();
+                DrawWeek();
+                FetchWeek(true);
+            }
             if (now >= nextTheme)
             {
                 if (Visuals.UpdateTheme()) { Render(); DrawWeek(); }
@@ -450,7 +641,7 @@ namespace TOKENER
             }
             placement.Update();
             if (panel.IsVisible) placement.PlacePanel(panel);
-            if (now >= nextUi && panel.IsVisible && !settings)
+            if (now >= nextUi && panel.IsVisible && page==View.Details)
             {
                 nextUi = new DateTime(now.Ticks - now.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc).AddSeconds(1);
                 first.UpdateTime(data?.Primary);
@@ -460,11 +651,11 @@ namespace TOKENER
             bool reset = QuotaRow.Expired(data?.Primary) || QuotaRow.Expired(data?.Secondary);
             if (reset && !resetSeen) { verifyAccount = true; Render(); }
             resetSeen = reset;
-            int seconds = panel.IsVisible && !settings ? Math.Min(15, Interval) : Interval;
+            int seconds = PollSeconds;
             if (!busy && (age.TotalSeconds < -1 || (now >= retryAt &&
                 (age.TotalSeconds >= seconds || (verifyAccount && age.TotalSeconds >= 3) ||
                  (reset && age.TotalSeconds >= 10))))) Refresh();
-            else if (QuotaReader.AllowSessions && !busy && !readingEvents && data != null && data.Error == null && now >= nextRead &&
+            else if (QuotaReader.AllowSessions && data?.Source!="本地记录" && !busy && !readingEvents && data != null && data.Error == null && now >= nextRead &&
                      Interlocked.Exchange(ref recordsChanged, 0) != 0) ReadUsageEvent();
         }
 
@@ -477,56 +668,39 @@ namespace TOKENER
 
         void Toggle(bool preferences)
         {
-            if (panel.IsVisible && settings == preferences) ClosePanel();
+            if (panel.IsVisible && !panelMotion.Closing && settings == preferences) ClosePanel();
             else Open(preferences);
         }
 
         public void Open(bool preferences)
         {
+            if (dialogOpen) return;
             placement.Update();
             panel.MaxHeight = SystemParameters.WorkArea.Height;
-            P<ScrollViewer>(preferences ? "SettingsScroll" : "DetailScroll").ScrollToTop();
+            Motion.Top(P<ScrollViewer>(preferences ? "SettingsScroll" : "DetailScroll"));
             ChangePage(preferences);
-            if (!panel.IsVisible) panel.Show();
-            if (!preferences) FetchWeek();
+            if (!panel.IsVisible || panelMotion.Closing)
+            {
+                panelMotion.Show(panel);
+                if (page==View.Details) Motion.Reveal(P<Canvas>("Plot"));
+            }
+            if (readingStats) FetchWeek();
             panel.UpdateLayout();
             placement.PlacePanel(panel);
             Taskbar.SetForegroundWindow(new WindowInteropHelper(panel).Handle);
             panel.Activate();
             Highlight();
-            if (!preferences && (DateTime.UtcNow - lastPoll).TotalSeconds >= 5) Refresh();
-        }
-
-        void ChangePage(bool preferences)
-        {
-            analyzing = false;
-            report = null;
-            P<DockPanel>("AnalysisPage").ShowPart(false);
-            viewingCards = false;
-            P<DockPanel>("CardsPage").ShowPart(false);
-            settings = preferences;
-            P<DockPanel>("Details").ShowPart(!preferences);
-            P<DockPanel>("Preferences").ShowPart(preferences);
-            if (preferences)
-            {
-                var check = P<CheckBox>("AutoStart");
-                try { check.IsChecked = Preferences.StartOnLogin; }
-                catch (Exception) { check.IsEnabled = false; }
-            }
-            Render();
-            if (!preferences && panel.IsVisible) FetchWeek();
-            if (panel.IsVisible) { panel.UpdateLayout(); placement.PlacePanel(panel); }
+            if (page==View.Details && (DateTime.UtcNow - lastPoll).TotalSeconds >= 5) Refresh();
         }
 
         void ClosePanel()
         {
-            if (panel.IsVisible) panel.Hide();
-            Highlight();
+            panelMotion.Hide(panel,Highlight);
         }
 
         async void SignIn()
         {
-            if (busy || data?.NeedsLogin != true) return;
+            if (busy || data?.NeedsLogin != true || prefs.Presenting) return;
             busy = signingIn = true;
             P<Button>("Refresh").IsEnabled = false;
             Render();
@@ -540,7 +714,7 @@ namespace TOKENER
             }
             else
             {
-                data.Error = "登录未完成。请检查网络和默认浏览器，然后重试。";
+                data = new QuotaSnapshot { NeedsLogin=true, Error="登录未完成。请检查网络和默认浏览器，然后重试。" };
                 Render();
             }
         }
@@ -551,19 +725,31 @@ namespace TOKENER
             busy = true;
             verifyAccount = false;
             P<Button>("Refresh").IsEnabled = false;
-            if (SystemParameters.ClientAreaAnimation)
-                P<RotateTransform>("Spin").BeginAnimation(RotateTransform.AngleProperty,
-                    new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever });
-
             Render();
             try
             {
                 var before = data;
-                var result = await Task.Run(() => QuotaReader.Read());
-                if (!QuotaReader.AllowSessions && result.Source=="本地记录")
+                int revision=accountRevision;
+                string owner=accountScope;
+                bool allowFallback=!requireOnline && QuotaReader.AllowSessions;
+                var result=await Task.Run(()=>QuotaReader.ReadUsing(null,owner,allowFallback));
+                if (revision!=accountRevision) return;
+                if ((!QuotaReader.AllowSessions || requireOnline) && result.Source=="本地记录")
                     result=new QuotaSnapshot { Error="无法在线获取额度，请稍后重试。" };
+                if (DifferentOwner(accountScope,result))
+                {
+                    requireOnline=true;
+                    if (accountScope!=null || data!=null && !data.NeedsLogin)
+                    {
+                        ForgetAccount();
+                        before=null;
+                    }
+                }
                 if (result.Source == "Codex")
                 {
+                    accountScope=result.Scope;
+                    requireOnline=false;
+                    verifiedUtc=DateTime.UtcNow;
                     if (data == before || result.UpdatedUtc >= data.UpdatedUtc) data = result;
                     else if (data != null && data.Plan == result.Plan) data.Resets = result.Resets;
                     failures = 0;
@@ -571,7 +757,7 @@ namespace TOKENER
                 }
                 else if (data == before)
                 {
-                    if (result.NeedsLogin && before == null && !panel.IsVisible) Open(false);
+                    if (result.NeedsLogin && before == null && !panel.IsVisible && !prefs.Presenting) Open(false);
                     failures = Math.Min(failures + 1, 5);
                     retryAt = DateTime.UtcNow.AddSeconds(Math.Min(300, 10 * (1 << failures)));
                     if (result.Source == "本地记录" && before?.UpdatedUtc > result.UpdatedUtc)
@@ -584,18 +770,21 @@ namespace TOKENER
             {
                 busy = false;
                 CheckAlerts();
-                lastPoll = DateTime.UtcNow;
-                P<RotateTransform>("Spin").BeginAnimation(RotateTransform.AngleProperty, null);
+                lastPoll = verifyAccount && requireOnline ? DateTime.MinValue : DateTime.UtcNow;
                 P<Button>("Refresh").IsEnabled = true;
                 Render();
                 if (data?.Source == "Codex") FetchWeek(true);
             }
         }
 
+        bool WantsMonth => prefs.Shows("Month") && prefs.Shows("Tokens") && data!=null &&
+            ((data.Primary==null) != (data.Secondary==null)) &&
+            (data.Primary ?? data.Secondary).Minutes < 28*1440;
+
         async void FetchWeek(bool force = false)
         {
-            if (!prefs.Shows("Tokens") || loadingWeek || busy || !panel.IsVisible || settings || viewingCards || data == null || data.NeedsLogin ||
-                data.Error != null || data.Source == "本地记录") return;
+            if (!CanShowStats || loadingWeek || busy ||
+                (!BackgroundStats && (!panel.IsVisible || !readingStats))) return;
             DateTime day = DateTime.Today;
             if (!force && day == weekEnd && (DateTime.UtcNow-weekChecked).TotalSeconds < 10) return;
             int generation = weekGeneration;
@@ -604,19 +793,32 @@ namespace TOKENER
             loadingWeek = true;
             P<Button>("AnalysisRefresh").IsEnabled=false;
             if (week == null) DrawWeek();
-            var result = await Task.Run(() => QuotaReader.ReadWeek(day,60));
+            string scope=data.Scope;
+            var result = await Task.Run(() => QuotaReader.ReadWeek(day,60,scope));
             loadingWeek = false;
             P<Button>("AnalysisRefresh").IsEnabled=!busy;
-            if (generation != weekGeneration || day != DateTime.Today) return;
+            if (generation!=weekGeneration || day!=DateTime.Today || scope!=data?.Scope)
+            {
+                FetchWeek();
+                return;
+            }
             weekChecked = DateTime.UtcNow;
             weekError = result == null;
-            if (!weekError) week = result;
+            bool firstPlot=week==null;
+            if (!weekError)
+            {
+                week=result;
+                statsSuccess=weekChecked;
+                if (AnyGoal && prefs.GoalAlerts && clock.IsEnabled) Notify(goalAlerts.Observe(CurrentBudget()));
+            }
+            if (WantsMonth || AnyGoal || page==View.BudgetPage || page==View.SyncPage) Render();
             DrawWeek();
+            if(firstPlot && week!=null) Motion.Reveal(P<Canvas>(analyzing ? "AnalysisPlot" : "Plot"));
         }
 
         void DrawWeek()
         {
-            if (!prefs.Shows("Tokens") || data == null || data.NeedsLogin || data.Error != null || weekEnd == default(DateTime)) return;
+            if (prefs.Presenting || !CanShowStats || weekEnd == default(DateTime)) return;
             P<Border>("UsageCard").ShowPart(true);
             TokenChart.Draw(panel, week?.Skip(Math.Max(0,week.Length-7)).ToArray(), weekEnd, loadingWeek, weekError);
             DrawAnalysis();
@@ -626,52 +828,78 @@ namespace TOKENER
         {
             var info = data?.Source == "本地记录" ? null : data?.Resets;
             P<Button>("ShowCards").ShowPart(prefs.Shows("Cards") && data != null && !data.NeedsLogin && data.Error == null);
-            P<TextBlock>("CardCount").Text = info == null ? "暂无数据" : info.Count + " 张可用";
+            var now=DateTime.UtcNow;
+            int soon=info?.Cards.Count(c=>c.Expires>now && c.Expires<=now.AddHours(24)) ?? 0;
+            long usable=info==null ? 0 : Math.Max(0,info.Count-info.Cards.Count(c=>c.Expires<=now));
+            var count=P<TextBlock>("CardCount");
+            count.Text=info==null ? "暂无数据" : usable+" 张可用"+(soon>0 ? "  ·  "+soon+" 张即将到期" : "");
+            count.Foreground=Visuals.Brush(soon>0 ? "Danger" : "Muted");
+            AutomationProperties.SetName(P<Button>("ShowCards"),"查看重置卡，"+count.Text);
             if (!viewingCards) return;
-            var refresh = P<Button>("CardsRefresh");
-            refresh.IsEnabled = !busy;
-            refresh.Content = busy ? "刷新中" : "刷新";
-            P<TextBlock>("CardsTotal").Text = info == null ? "暂无重置卡数据" : "可用 " + info.Count + " 张";
-            P<TextBlock>("CardsNote").Text = info == null ? "未获取到重置卡数量，请稍后刷新。" :
-                info.Count == 0 ? "当前账户没有可用的额度重置卡。" :
-                info.Cards.Count == 0 ? "账户只返回了可用数量，暂无单张卡片信息。" :
-                info.Count > info.Cards.Count ? "仅返回了 " + info.Cards.Count + " 张明细，按到期时间排序。" :
+            P<Button>("CardsRefresh").IsEnabled=!busy;
+            P<TextBlock>("CardsTotal").Text=info==null ? "暂无重置卡数据" : "可用 "+usable+" 张";
+            P<TextBlock>("CardsNote").Text=info==null ? "暂未获取到重置卡数量，请稍后刷新。" :
+                usable==0 ? "当前账户没有可用的额度重置卡。" :
+                info.Cards.Count==0 ? "账户只返回了可用数量，暂无单张卡片信息。" :
+                info.Count>info.Cards.Count ? "仅显示已提供的明细，按到期时间排序。" :
                 "按到期时间排序，日期均为本地时间。";
-            P<TextBlock>("CardsStatus").Text = "仅供查看，不会使用重置卡";
-            var list = P<StackPanel>("CardList");
+            P<TextBlock>("CardsStatus").Text="仅供查看，不会使用重置卡";
+            var list=P<StackPanel>("CardList");
             list.Children.Clear();
-            if (info == null) return;
+            if (info==null) return;
             foreach (var card in info.Cards)
             {
-                var group = new StackPanel { Margin = new Thickness(2,13,6,12) };
-                void Line(string text, bool title = false)
+                if (card.Expires<=now) continue;
+                var group=new StackPanel { Margin=new Thickness(0,13,0,13) };
+                var header=new DockPanel { Margin=new Thickness(0,0,0,3) };
+                bool urgent=card.Expires<=now.AddHours(24);
+                if (card.Expires.HasValue || card.NoExpiry)
                 {
-                    group.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap,
-                        FontSize = title ? 14 : 12, FontWeight = title ? FontWeights.SemiBold : FontWeights.Normal,
-                        Foreground = Visuals.Brush(title ? "Text" : "Muted"), Margin = new Thickness(0, title ? 0 : 5, 0,0) });
+                    string label=card.NoExpiry ? "长期有效" : urgent ? "24 小时内到期" :
+                        "余 "+Math.Ceiling((card.Expires.Value-now).TotalDays)+" 天";
+                    var tag=new Border { Background=Visuals.Brush("Tint"),CornerRadius=new CornerRadius(10),
+                        Padding=new Thickness(9,3,9,3),Margin=new Thickness(8,0,0,0),VerticalAlignment=VerticalAlignment.Top,
+                        Child=new TextBlock { Text=label,FontSize=11,Foreground=Visuals.Brush(urgent ? "Danger" : "Muted") } };
+                    DockPanel.SetDock(tag,Dock.Right);
+                    header.Children.Add(tag);
                 }
-                Line(card.Title, true);
-                Line("适用范围   " + card.Scope);
-                if (card.Granted.HasValue) Line("获得时间   " + card.Granted.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
-                Line("到期时间   " + (card.Expires?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ??
-                    (card.NoExpiry ? "长期有效" : "未提供")));
-                if (!string.IsNullOrWhiteSpace(card.Description)) Line(card.Description);
-                list.Children.Add(new Border { BorderThickness = new Thickness(0,0,0,1),
-                    BorderBrush = Visuals.Brush("Hairline"), Child = group });
+                header.Children.Add(new TextBlock { Text=card.Title, FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,
+                    VerticalAlignment=VerticalAlignment.Center });
+                group.Children.Add(header);
+                void Line(string caption,string value)
+                {
+                    var row=new DockPanel { Margin=new Thickness(0,5,0,0) };
+                    row.Children.Add(new TextBlock { Text=caption,Width=76,Foreground=Visuals.Brush("Muted"),FontSize=12 });
+                    row.Children.Add(new TextBlock { Text=value,TextAlignment=TextAlignment.Right,TextWrapping=TextWrapping.Wrap,FontSize=12 });
+                    group.Children.Add(row);
+                }
+                Line("适用范围",card.Scope);
+                if (card.Granted.HasValue) Line("获得时间",card.Granted.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
+                if (!card.NoExpiry) Line("到期时间",card.Expires?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "未提供");
+                if (!string.IsNullOrWhiteSpace(card.Description))
+                    group.Children.Add(new TextBlock { Text=card.Description,FontSize=12,Foreground=Visuals.Brush("Muted"),
+                        TextWrapping=TextWrapping.Wrap,LineHeight=19,Margin=new Thickness(0,6,0,0) });
+                list.Children.Add(new Border { BorderThickness=new Thickness(0,0,0,1),
+                    BorderBrush=Visuals.Brush("Hairline"),Child=group });
             }
         }
 
         void Render()
         {
+            if (prefs.Presenting)
+            {
+                if (!CanShowStats && (weekEnd!=default(DateTime) || week!=null)) ResetStats();
+                UpdateTray();
+                return;
+            }
+            if (page==View.SyncPage) DrawSync();
             if (viewingCards && data?.NeedsLogin == true) { ChangePage(false); return; }
             P<Button>("AnalysisRefresh").IsEnabled = !busy && !loadingWeek;
             RenderCards();
-            if (!prefs.Shows("Tokens") || data == null || data.NeedsLogin || data.Error != null || data.Source == "本地记录")
+            if (!CanShowStats)
             {
                 if (analyzing) { ChangePage(false); return; }
-                weekGeneration++;
-                weekEnd = default(DateTime);
-                week = null;
+                if (weekEnd!=default(DateTime) || week!=null) ResetStats();
                 P<Border>("UsageCard").ShowPart(false);
             }
 
@@ -685,9 +913,21 @@ namespace TOKENER
             var barS = both && prefs.Mode == 1 ? null : s;
             var only = barP ?? barS;
             bool pair = barP != null && barS != null;
-            bool weeklyOnly = !pair && only?.Minutes >= 1440;
+            bool monthly=WantsMonth && !local && data.Error==null && !data.NeedsLogin;
+            bool customMonth=monthly && prefs.MonthlyGoal>0;
+            MonthEstimate estimate=null;
+            if (monthly && weekEnd==DateTime.Today && !weekError)
+            {
+                if (!customMonth) estimate=MonthEstimate.Calculate(week,weekEnd);
+                else if (CurrentBudget().Spent is decimal spent)
+                    estimate=new MonthEstimate{ Budget=prefs.MonthlyGoal,Spent=spent };
+            }
+            var budget=estimate==null ? null : new QuotaWindow { UsedPercent=estimate.Used, Minutes=43200 };
+            bool weeklyOnly = !monthly && !pair && only?.Minutes >= 1440;
             DrawRing("Outer", pair ? p : weeklyOnly ? null : only, 13.5);
-            DrawRing("Inner", pair ? s : weeklyOnly ? only : null, pair ? 8.5 : 13.5);
+            DrawRing("Inner", monthly ? budget : pair ? s : weeklyOnly ? only : null, pair || monthly ? 8.5 : 13.5,
+                placeholder: monthly && budget==null);
+            RenderMonth(monthly,customMonth,estimate,budget);
             B<Canvas>("Rings").Opacity = local ? .7 : 1;
             var box = B<Viewbox>("RingBox");
             box.ShowPart(windows && prefs.Format != 2);
@@ -696,9 +936,11 @@ namespace TOKENER
             B<StackPanel>("Percentages").ShowPart(windows && prefs.Format != 1);
             var balance = B<TextBlock>("Balance");
             balance.ShowPart(!windows);
-            balance.Text = credits ? "点数 " + data.Credits : data == null || signingIn ? "同步中" : data.NeedsLogin ? "登录" : "—";
+            bool masked=credits && prefs.MaskBalance && data.Credits!="不限" && data.Credits!="可用";
+            RenderMembership(p,s,credits,budget!=null);
+            balance.Text = credits ? (masked ? "点数 •••" : "点数 " + data.Credits) : data == null || signingIn ? "同步中" : data.NeedsLogin ? "登录" : "—";
             balance.Opacity = local ? .7 : 1;
-            bool two = prefs.Mode == 0 && pair;
+            bool two = pair || monthly;
             bool preferSecond = s != null && (prefs.Mode == 2 || p == null);
             P<TextBlock>("PaletteName").Text=Visuals.Palettes[prefs.Palette][0];
             var zoom = B<ScaleTransform>("BadgeZoom");
@@ -706,36 +948,64 @@ namespace TOKENER
             double baseWidth = !windows ? (credits ? 112 : 68) : prefs.Format == 1 ? 44 :
                 (two ? 106 : 110) - (prefs.Format == 2 ? 39 : 0) - (prefs.Shows("Labels") ? 0 : 20);
             badge.Width = Math.Ceiling(baseWidth * Zoom);
-            P<System.Windows.Shapes.Rectangle>("BadgePreview").Width=badge.Width;
+            P<System.Windows.Shapes.Rectangle>("BadgePreview").Width=P<System.Windows.Shapes.Rectangle>("BarPreview").Width=badge.Width;
+            bool showReading=prefs.Shows("Badge");
+            P<TextBlock>("BarPreviewHint").Text=!showReading ? "已隐藏，可从系统托盘打开" :
+                windows && prefs.Format==1 ? "仅显示额度圆环" : windows && prefs.Format==2 ? "仅显示剩余数字" :
+                windows ? (monthly ? "外环为额度，内环为月预算" : pair ? "双环与剩余百分比" : "显示当前周期剩余额度") :
+                credits ? "显示点数余额" : "随账号状态更新";
+            P<System.Windows.Shapes.Rectangle>("BarPreview").Opacity=showReading ? 1 : .45;
             SetLine(1, preferSecond ? s : p, preferSecond ? 2 : 1, !two);
             B<Grid>("Line2").ShowPart(two);
-            if (two) SetLine(2, s, 2, false);
-            string summary = "剩余额度";
-            if (barP != null) summary += "\n" + QuotaRow.Duration(p, 1, false) + "剩余  " + QuotaRow.Percent(p, false);
-            if (barS != null) summary += "\n" + QuotaRow.Duration(s, 2, false) + "剩余  " + QuotaRow.Percent(s, false);
-            if (credits && (!windows || prefs.Shows("Credits"))) summary += "\n点数  " + data.Credits;
-            if (data?.Notice != null) summary += "\n" + data.Notice;
-            if (!ok) summary += "\n" + (data?.Error ?? "正在获取额度…");
+            if (two) SetLine(2, monthly ? budget : s, 2, false);
+            if (monthly)
+            {
+                B<TextBlock>("Tag2").Text=customMonth ? "预算" : "月估";
+                B<TextBlock>("Tag2").FontSize=10;
+                if (!prefs.Shows("Labels"))
+                {
+                    B<TextBlock>("Value2").Text=(customMonth ? "标" : "≈")+QuotaRow.Percent(budget,true);
+                    B<TextBlock>("Value2").FontSize=10;
+                }
+            }
+            string WindowLine(QuotaWindow value,int n,bool times)
+            {
+                string line="\n"+QuotaRow.Duration(value,n,false)+"剩余  "+QuotaRow.Percent(value,false);
+                if (!times || !value.ResetUtc.HasValue || QuotaRow.Expired(value)) return line;
+                return line+"   ·   "+QuotaRow.LocalReset(value.ResetUtc.Value,false)+" 恢复";
+            }
+            string Periods(bool times) => "剩余额度"+(barP==null ? "" : WindowLine(barP,1,times))+
+                (barS==null ? "" : WindowLine(barS,2,times));
+            string notes="";
+            if (monthly) notes +=(customMonth ? "\n本月个人预算剩余 " : "\n本月预算估算剩余 ")+QuotaRow.Percent(budget,false)+"（非官方）";
+            if (masked && (!windows || prefs.Shows("Credits"))) notes +="\n点数已隐藏";
+            else if (credits && (!windows || prefs.Shows("Credits"))) notes += "\n点数  " + data.Credits;
+            if (data?.Notice != null) notes += "\n" + data.Notice;
+            if (!ok) notes += "\n" + (data?.Error ?? "正在获取额度…");
             string timestamp = ok ? data.UpdatedUtc.ToLocalTime().ToString(
                 data.UpdatedUtc.ToLocalTime().Date == DateTime.Today ? "HH:mm:ss" : "M/d HH:mm") : "";
-            if (local) summary += "\n本地记录  " + timestamp;
-            if (!Equals(AutomationProperties.GetName(surface), summary))
-            {
-
-                AutomationProperties.SetName(surface, summary);
-            }
+            if (local) notes += "\n本地记录  " + timestamp;
+            string summary=Periods(prefs.Shows("Time"))+notes;
+            if (!Equals(AutomationProperties.GetName(surface), summary)) AutomationProperties.SetName(surface,summary);
             surface.ToolTip = prefs.Shows("Tooltip") ? summary : null;
+            // NotifyIcon accepts at most 63 characters. Preserve both readings there.
+            UpdateTray(prefs.Shows("Tooltip") ? Periods(false)+notes : null);
             P<Border>("PlanBox").ShowPart(prefs.Shows("Plan") && !String.IsNullOrEmpty(data?.Plan));
             P<TextBlock>("Plan").Text = data?.Plan ?? "";
+            P<TextBlock>("Plan").MaxWidth=prefs.Shows("Inbox") ? 77 : 115;
             P<TextBlock>("Plan").ToolTip = data?.Plan;
-            P<Border>("MessageBox").ShowPart(!ok || data?.Notice != null);
+            P<Border>("MessageBox").ShowPart(!ok || local || data?.Notice != null);
             P<TextBlock>("Message").Text = signingIn ? "请在浏览器中完成登录，完成后额度会自动更新。" :
+                local ? "离线读数来自本地记录，可能属于上一个账户。请联网核对。" :
                 data?.Notice ?? (busy ? "正在连接 Codex，首次启动需要准备组件…" : data?.Error ?? "正在连接 Codex…");
+            P<TextBlock>("WelcomeTitle").ShowPart(data?.NeedsLogin==true);
+            P<TextBlock>("WelcomeTitle").Text=signingIn ? "等待登录" : "连接 Codex 账户";
+            P<StackPanel>("WelcomeGuide").ShowPart(data?.NeedsLogin==true);
             P<Button>("Login").ShowPart(data?.NeedsLogin == true && !signingIn);
             P<Button>("Login").IsEnabled = !busy;
             bool showUsage = prefs.Shows("Usage") && data?.NeedsLogin != true;
             P<Button>("Usage").ShowPart(showUsage);
-            P<TextBlock>("Status").ShowPart(prefs.Shows("Status"));
+            P<Button>("SyncDetails").ShowPart(prefs.Shows("Status"));
             P<Grid>("Footer").ShowPart(prefs.Shows("Status") || showUsage);
             bool Visible(QuotaWindow w,int index) => w != null && prefs.Shows(
                 (w.Minutes >= 1440 || (w.Minutes == 0 && index == 2)) ? "Week" : "Short");
@@ -745,8 +1015,9 @@ namespace TOKENER
             P<ContentControl>("First").ShowPart(showP);
             P<ContentControl>("Second").ShowPart(showS);
             P<Border>("Divider").ShowPart(showP && showS);
-            first.Configure(prefs);
-            second.Configure(prefs);
+            bool compact=AnyGoal && prefs.Shows("Goals") && CanShowStats;
+            first.Configure(prefs,compact);
+            second.Configure(prefs,compact);
             first.Render(p);
             second.Render(s);
             P<Border>("CreditBox").ShowPart(showBalance);
@@ -754,7 +1025,7 @@ namespace TOKENER
             P<TextBlock>("Credits").Text = data?.Credits ?? "";
             var status = P<TextBlock>("Status");
             status.Text = signingIn ? "等待浏览器登录" : data?.NeedsLogin == true ? "尚未登录 ChatGPT" :
-                          busy ? (local ? "本地记录 · 正在同步…" : "正在更新…") :
+                          busy && !ok ? "正在更新…" :
                           !ok ? "暂时无法更新" : local ? "本地记录 · " + timestamp : timestamp + " 已更新";
             status.ToolTip = local ? "实时查询不可用，显示最近一次本地记录，可能属于之前登录的账户。" :
                             data?.Source == "会话更新" ? "来自本机 Codex 最新会话额度记录" :
@@ -765,23 +1036,73 @@ namespace TOKENER
             P<RadioButton>("Mode2").Content = QuotaRow.Duration(s, 2, false);
             P<RadioButton>("Mode1").IsEnabled = !ok || p != null;
             P<RadioButton>("Mode2").IsEnabled = !ok || s != null;
+            P<System.Windows.Shapes.Ellipse>("StatusDot").Fill=Visuals.Brush(
+                !ok || local ? "Muted" : "Ok");
+            if (page==View.Details) DrawInbox();
+            DrawGoals();
             Highlight();
         }
 
-        void DrawRing(string name, QuotaWindow window, double radius)
+        void RenderMonth(bool enabled,bool custom,MonthEstimate estimate,QuotaWindow budget)
+        {
+            var box=P<StackPanel>("MonthBox");
+            box.ShowPart(enabled);
+            var option=P<CheckBox>("OptMonth");
+            option.IsEnabled=prefs.Shows("Tokens");
+            option.Content=prefs.MonthlyGoal>0 ? "单周期时显示月预算内环" : "单周期时显示月估内环";
+            if (!enabled) return;
+
+            P<TextBlock>("MonthTitle").Text=custom ? "本月个人预算剩余" : "本月 Token 预算（估算）";
+            var fill=P<Border>("MonthFill");
+            P<Grid>("MonthBar").ShowPart(budget!=null && prefs.Shows("Bars"));
+            fill.Background=Visuals.Brush(budget?.IsLow==true ? "LongLow" : "Long");
+            Motion.Fill(fill,ContentWidth*(1-(budget?.UsedPercent ?? 100)/100));
+            var monthLeft=P<TextBlock>("MonthLeft");
+            monthLeft.Text=QuotaRow.Percent(budget,false);
+            monthLeft.Foreground=Visuals.Brush(budget?.IsLow==true ? "WeeklyDanger" : "Text");
+            var note=P<TextBlock>("MonthInfo");
+            if (estimate==null)
+            {
+                note.Text=loadingWeek || weekEnd==default(DateTime) ? "正在读取每日用量…" :
+                    weekError ? "用量更新失败，稍后会自动重试。" :
+                    custom ? "本月记录不完整，暂时无法计算预算剩余量。" :
+                    "本月需有记录，且过去 28 天内至少有一天使用过 Token（不含今天）。";
+            }
+            else
+            {
+                string source=custom ? "" : (estimate.Recent ? "按近期 " : "按月初前 ")+estimate.Samples+" 天日均估算";
+                if (estimate.Missing>0) source+=" · "+estimate.Missing+" 天缺失，按日均补估";
+                note.Text=(estimate.Missing>0 ? "估计已用 " : "已用 ")+TokenChart.Short(estimate.Spent)+
+                    " / 预算 "+TokenChart.Short(estimate.Budget)+" · 非官方额度"+(source.Length>0 ? "\n"+source : "");
+            }
+            box.ToolTip=custom ? "使用自定义每月 Token 预算。预算用完不影响官方额度。" :
+                "预算 = 日均 Token 用量 × 本月天数。\n优先使用月初前 28 天的记录。记录少于 7 天或均值为零时，\n使用截至昨天的近 28 天记录。补估用量不计入实际统计。";
+        }
+
+        static readonly DoubleCollection PendingDashes = new DoubleCollection { 1, 1 };
+        void DrawRing(string name, QuotaWindow window, double radius, bool placeholder=false)
         {
             var path = B<System.Windows.Shapes.Path>(name);
             bool available = window != null && !QuotaRow.Expired(window);
             var track = B<System.Windows.Shapes.Ellipse>(name + "Track");
-            track.ShowPart(window != null);
+            track.ShowPart(window != null || placeholder);
+            track.StrokeDashArray = placeholder ? PendingDashes : null;
             track.StrokeThickness = path.StrokeThickness = RingStroke;
             track.Width = track.Height = 2*radius + RingStroke;
             Canvas.SetLeft(track,16-track.Width/2);
             Canvas.SetTop(track,16-track.Height/2);
             bool low = available && window.IsLow;
-            path.Stroke = track.Stroke = Visuals.Brush(name + (low ? "Low" : ""));
-            track.Opacity = !available ? .07 : low ? .40 : .21;
+            path.Stroke = track.Stroke = Visuals.Brush(placeholder ? "BarText" : name + (low ? "Low" : ""));
+            track.Opacity = placeholder ? .35 : !available ? .07 : low ? .40 : .21;
             double fraction = available ? 1 - window.UsedPercent / 100 : 0;
+            Motion.Ring(path,radius,fraction,available,prefs.Counterclockwise);
+        }
+
+        internal static void PaintArc(System.Windows.Shapes.Path path,double fraction)
+        {
+            var shape=(Tuple<double,bool>)path.Tag;
+            double radius=shape.Item1;
+            bool reverse=shape.Item2;
             if (fraction <= 0) { path.Data = null; return; }
             if (fraction >= 1)
             {
@@ -789,12 +1110,12 @@ namespace TOKENER
                 return;
             }
             double angle = fraction * 2 * Math.PI;
-            var end = new Point(16 + radius * Math.Sin(angle), 16 - radius * Math.Cos(angle));
+            var end = new Point(16 + (reverse ? -radius : radius) * Math.Sin(angle), 16 - radius * Math.Cos(angle));
             var arc = new StreamGeometry();
             using (var context = arc.Open())
             {
                 context.BeginFigure(new Point(16,16-radius), false, false);
-                context.ArcTo(end, new Size(radius,radius), 0, fraction > .5, SweepDirection.Clockwise, true, false);
+                context.ArcTo(end, new Size(radius,radius), 0, fraction > .5, reverse ? SweepDirection.Counterclockwise : SweepDirection.Clockwise, true, false);
             }
             arc.Freeze();
             path.Data = arc;

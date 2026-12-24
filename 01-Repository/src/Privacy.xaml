@@ -2,7 +2,7 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="TOKENER 用户隐私协议"
  Width="500" Height="590" ResizeMode="CanResize" WindowStartupLocation="CenterScreen"
  Background="{DynamicResource Surface}" Foreground="{DynamicResource Text}"
- FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI" FontSize="14">
+ FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
  <Window.Resources>
    <Style TargetType="Button">
      <Setter Property="Height" Value="36"/>
@@ -11,11 +11,15 @@
      <Setter Property="Template">
        <Setter.Value>
          <ControlTemplate TargetType="Button">
-           <Border Name="Pill" CornerRadius="18" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-           </Border>
+           <Grid Background="Transparent">
+             <Grid Name="Face" RenderTransformOrigin=".5,.5">
+               <Border Name="Pill" CornerRadius="18" Background="{TemplateBinding Background}"/>
+               <Border Name="Wash" Background="{TemplateBinding Foreground}" CornerRadius="18" Opacity="0" IsHitTestVisible="False"/>
+               <Border Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+             </Grid>
+           </Grid>
            <ControlTemplate.Triggers>
-             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Pill" Property="Opacity" Value=".78"/></Trigger>
+
              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource Short}"/><Setter TargetName="Pill" Property="BorderThickness" Value="2"/></Trigger>
            </ControlTemplate.Triggers>
          </ControlTemplate>
@@ -27,13 +31,33 @@
  <Grid>
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
    <TextBlock Text="TOKENER 用户隐私协议" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,15"/>
-   <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-     <StackPanel Name="PolicyBody" Margin="0,0,12,0"/>
+   <ScrollViewer Grid.Row="1" Style="{StaticResource PageScroll}" Margin="0,0,-8,0" AutomationProperties.Name="用户隐私协议正文">
+     <StackPanel Name="PolicyBody" Margin="0,0,9,0"/>
    </ScrollViewer>
    <StackPanel Grid.Row="2">
      <Border Height="1" Background="{DynamicResource Hairline}" Margin="0,14"/>
-     <CheckBox Name="Sessions" Foreground="{DynamicResource Text}" Content="允许读取本地会话文件中的额度记录（可选）" VerticalContentAlignment="Center"/>
-     <TextBlock Text="关闭后仍可在线查看额度。" Foreground="{DynamicResource Muted}" FontSize="12" Margin="20,4,0,15"/>
+     <CheckBox Name="Sessions" Cursor="Hand" Foreground="{DynamicResource Text}" Content="允许读取本地会话文件中的额度记录（可选）" VerticalContentAlignment="Center">
+       <CheckBox.Template>
+         <ControlTemplate TargetType="CheckBox">
+           <Grid Background="Transparent" MinHeight="24">
+             <Grid.ColumnDefinitions><ColumnDefinition Width="25"/><ColumnDefinition/></Grid.ColumnDefinitions>
+             <Border Name="Box" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Muted}" BorderThickness="1" Width="16" Height="16" HorizontalAlignment="Left" CornerRadius="5">
+               <Path Name="Tick" Data="M3,7 L6,10 11,4" Stroke="{DynamicResource OnAccent}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Hidden"/>
+             </Border>
+             <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{TemplateBinding Content}" TextWrapping="Wrap"/>
+           </Grid>
+           <ControlTemplate.Triggers>
+             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="Background" Value="{DynamicResource Tint}"/></Trigger>
+             <Trigger Property="IsChecked" Value="True">
+               <Setter TargetName="Box" Property="Background" Value="{DynamicResource Accent}"/>
+               <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+               <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+             </Trigger>
+           </ControlTemplate.Triggers>
+         </ControlTemplate>
+       </CheckBox.Template>
+     </CheckBox>
+     <TextBlock Text="关闭后仍可在线查看额度。" Foreground="{DynamicResource Muted}" FontSize="12" Margin="25,2,0,15"/>
      <Grid>
        <Button Name="Reject" Content="不同意并退出" HorizontalAlignment="Left" Background="{DynamicResource Tint}" Foreground="{DynamicResource Text}"/>
        <Button Name="Accept" Content="同意并使用" HorizontalAlignment="Right" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}"/>

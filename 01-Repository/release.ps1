@@ -1,4 +1,5 @@
 ﻿# Build an independent x64 release with the unmodified official CLI.
+param([string]$SigningThumbprint, [uri]$TimestampUrl)
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
@@ -28,5 +29,5 @@ try {
             try { $source.CopyTo($gzip) } finally { $gzip.Dispose() }
         } finally { $source.Dispose() }
     } finally { Pop-Location }
-    & .\build.ps1 -Bundle -Test
+    & .\build.ps1 -Bundle -Test -SigningThumbprint $SigningThumbprint -TimestampUrl $TimestampUrl
 } finally { Pop-Location }

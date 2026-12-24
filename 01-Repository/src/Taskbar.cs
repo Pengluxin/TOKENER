@@ -30,9 +30,19 @@ namespace TOKENER
         [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(System.Drawing.Point point);
         [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd, int flags);
         [DllImport("user32.dll")] internal static extern bool SetForegroundWindow(IntPtr hwnd);
+        delegate void WinEventProc(IntPtr hook, uint kind, IntPtr hwnd, int obj, int child, uint thread, uint time);
+        [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint first, uint last, IntPtr module,
+            WinEventProc callback, uint process, uint thread, uint flags);
+        [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint process);
+        const uint Foreground = 3, Reorder = 0x8004, SkipOwnProcess = 2;
 
         readonly Window badge;
         readonly IntPtr badgeHandle;
+        readonly WinEventProc onWindowEvent;
+        readonly IntPtr foregroundHook;
+        IntPtr reorderHook;
+        bool queued, closed;
         IntPtr shell;
         int edge, barTop, barBottom, placedWidth, placedHeight;
         bool above;
@@ -46,6 +56,39 @@ namespace TOKENER
         {
             this.badge = badge;
             badgeHandle = Prepare(badge, true);
+            onWindowEvent = WindowChanged;
+            foregroundHook = SetWinEventHook(Foreground, Foreground, IntPtr.Zero, onWindowEvent, 0, 0, SkipOwnProcess);
+            badge.Closed += (s,e) => {
+                closed = true;
+                if (foregroundHook != IntPtr.Zero) UnhookWinEvent(foregroundHook);
+                if (reorderHook != IntPtr.Zero) UnhookWinEvent(reorderHook);
+            };
+        }
+
+        // Explorer can raise the taskbar even when it already has focus. Listen for
+        // top-level z-order changes from that process, rebinding after a shell restart.
+        void WatchShell(IntPtr hwnd)
+        {
+            if (hwnd == shell) return;
+            if (reorderHook != IntPtr.Zero) UnhookWinEvent(reorderHook);
+            reorderHook = IntPtr.Zero;
+            shell = hwnd;
+            lastButton = 0;
+            if (hwnd != IntPtr.Zero && GetWindowThreadProcessId(hwnd, out uint process) != 0)
+                reorderHook = SetWinEventHook(Reorder, Reorder, IntPtr.Zero, onWindowEvent, process, 0, SkipOwnProcess);
+        }
+
+        void WindowChanged(IntPtr hook, uint kind, IntPtr hwnd, int obj, int child, uint thread, uint time)
+        {
+            // Out-of-context events run on this UI thread. Coalesce bursts and let
+            // the native callback return before touching WPF. Polling stays as fallback.
+            if (closed || queued || !ShowBadge || shell == IntPtr.Zero || badge.Dispatcher.HasShutdownStarted) return;
+            if (kind == Reorder && hwnd != GetDesktopWindow()) return;
+            queued = true;
+            badge.Dispatcher.BeginInvoke(new Action(() => {
+                queued = false;
+                if (!closed && ShowBadge) Update();
+            }));
         }
 
         public static IntPtr Prepare(Window window, bool noActivate)
@@ -105,6 +148,7 @@ namespace TOKENER
             if (badge.IsVisible) badge.Hide();
         }
 
+        public bool ShowBadge = true;
         public void Update()
         {
             var hwnd = FindWindow("Shell_TrayWnd", null);
@@ -113,7 +157,7 @@ namespace TOKENER
             Box bar, tray;
             if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out bar))
             {
-                shell = IntPtr.Zero;
+                WatchShell(IntPtr.Zero);
                 edge = bounds.R - 16; barTop = bounds.B; above = true;
                 Hide();
                 return;
@@ -132,9 +176,9 @@ namespace TOKENER
                 return;
             }
             bool changed = hwnd != shell || tray.L != edge;
-            if (hwnd != shell) lastButton = 0;
-            shell = hwnd; edge = tray.L;
-            if (!IsWindowVisible(hwnd) || bar.T < bounds.T - 1 || bar.B > bounds.B + 1 ||
+            WatchShell(hwnd);
+            edge = tray.L;
+            if (!ShowBadge || !IsWindowVisible(hwnd) || bar.T < bounds.T - 1 || bar.B > bounds.B + 1 ||
                 height < Px(30) || IsCovered())
             {
                 Hide();

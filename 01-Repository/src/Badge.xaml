@@ -8,10 +8,15 @@
           Background="#01000000" ToolTipService.InitialShowDelay="450" ToolTipService.ShowDuration="18000">
     <Button.Template>
       <ControlTemplate TargetType="Button">
+        <Grid Background="Transparent">
+        <Grid Name="Face" RenderTransformOrigin=".5,.5">
         <Border CornerRadius="18" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}"
                 Background="{TemplateBinding Background}">
           <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Border>
+        <Border Name="Wash" Background="{DynamicResource BarText}" CornerRadius="18" Opacity="0" IsHitTestVisible="False"/>
+        </Grid>
+        </Grid>
       </ControlTemplate>
     </Button.Template>
     <StackPanel Name="Indicator" Orientation="Horizontal" VerticalAlignment="Center">
