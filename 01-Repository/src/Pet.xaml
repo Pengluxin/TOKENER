@@ -1,0 +1,51 @@
+﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Width="352" Height="320" WindowStyle="None" ResizeMode="NoResize" Topmost="True"
+ AllowsTransparency="True" ShowActivated="False" ShowInTaskbar="False" Background="Transparent"
+ Left="-8000" Top="-8000" FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI"
+ Foreground="{DynamicResource Text}" TextOptions.TextFormattingMode="Display">
+ <Canvas Name="Stage" ClipToBounds="True">
+   <Ellipse Name="Foot" Width="88" Height="10" IsHitTestVisible="False">
+     <Ellipse.Fill>
+       <RadialGradientBrush>
+         <GradientStop Offset="0" Color="#50251C38"/>
+         <GradientStop Offset=".52" Color="#26251C38"/>
+         <GradientStop Offset="1" Color="#00251C38"/>
+       </RadialGradientBrush>
+     </Ellipse.Fill>
+   </Ellipse>
+   <Path Name="Guide" IsHitTestVisible="False" Stroke="{DynamicResource Short}" StrokeThickness="2.4"
+         StrokeDashArray="0.55,2.5" StrokeDashCap="Round" Visibility="Collapsed"/>
+   <Ellipse Name="GuideLight" Width="5.5" Height="5.5" IsHitTestVisible="False"
+            Fill="{DynamicResource Short}" Visibility="Collapsed"/>
+   <Path Name="Tip" Data="M0 0 L5 5 L10 0" Stroke="{DynamicResource Short}" StrokeThickness="2.6"
+         StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False" Visibility="Collapsed"/>
+   <Image Name="Actor" RenderOptions.BitmapScalingMode="HighQuality" Stretch="Fill" Cursor="Hand">
+     <Image.RenderTransform>
+       <TransformGroup><ScaleTransform x:Name="Facing"/><RotateTransform x:Name="Tilt"/></TransformGroup>
+     </Image.RenderTransform>
+   </Image>
+   <Canvas Name="Details" IsHitTestVisible="False" Visibility="Collapsed">
+     <Canvas.Resources>
+       <Geometry x:Key="HeartShape">M8 14 C5 11 0 8 0 4.6 C0 .3 5 -1.3 8 2.5 C11 -1.3 16 .3 16 4.6 C16 8 11 11 8 14 Z</Geometry>
+       <Geometry x:Key="SleepShape">M1 1 H11 L2 11 H12</Geometry>
+       <Geometry x:Key="SparkShape">M8 0 Q9 7 16 8 Q9 9 8 16 Q7 9 0 8 Q7 7 8 0 Z</Geometry>
+     </Canvas.Resources>
+     <Path Name="Emote" Stretch="Uniform" StrokeThickness="1.1" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+     <Path Name="Echo" Stretch="Uniform" StrokeThickness="1" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+   </Canvas>
+   <Grid Name="Cloud" Visibility="Collapsed" MaxWidth="254" Cursor="Hand">
+     <Grid.Effect><DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity=".17"/></Grid.Effect>
+     <Border Name="Balloon" Margin="0,0,0,6" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Stroke}"
+             BorderThickness="1" Padding="15,9" CornerRadius="16">
+       <Grid>
+         <TextBlock Name="Speech" FontSize="13" FontWeight="Medium" TextWrapping="Wrap" LineHeight="20"
+                    AutomationProperties.LiveSetting="Polite"/>
+         <StackPanel Name="QuotaLines" Width="190" Visibility="Collapsed"/>
+       </Grid>
+     </Border>
+     <Path Name="Tail" Data="M0 0 Q7 5 7 8 Q14 6 17 0" Fill="{DynamicResource Surface}" Stroke="{DynamicResource Stroke}"
+           StrokeThickness="1" VerticalAlignment="Bottom" HorizontalAlignment="Left"/>
+   </Grid>
+ </Canvas>
+</Window>

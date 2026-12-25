@@ -1,0 +1,1261 @@
+﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="{DynamicResource Lang.TOKENERDetails}"
+ WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" ShowInTaskbar="False"
+ Topmost="True" Width="464" Height="596" SizeToContent="Manual" UseLayoutRounding="True" FontSize="14"
+ FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI" Foreground="{DynamicResource Text}"
+ TextOptions.TextFormattingMode="Display" Typography.NumeralAlignment="Tabular" KeyboardNavigation.TabNavigation="Cycle">
+ <Window.Resources>
+   <Geometry x:Key="HistorySymbol">M2.2 3.5 V8 H6.7 M2.6 8 A7.6 7.6 0 1 1 3.4 13.8 M10 5.9 V10 L13.1 12.2</Geometry>
+   <Style x:Key="Hint" TargetType="TextBlock">
+     <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+     <Setter Property="FontSize" Value="12"/>
+     <Setter Property="TextWrapping" Value="Wrap"/>
+     <Setter Property="LineHeight" Value="19"/>
+   </Style>
+   <Style x:Key="Heading" TargetType="TextBlock">
+     <Setter Property="FontSize" Value="16"/>
+     <Setter Property="HorizontalAlignment" Value="Center"/>
+     <Setter Property="VerticalAlignment" Value="Center"/>
+     <Setter Property="FontWeight" Value="SemiBold"/>
+   </Style>
+   <Style x:Key="Field" TargetType="TextBox">
+     <Setter Property="Background" Value="{DynamicResource Tint}"/>
+     <Setter Property="CaretBrush" Value="{DynamicResource Text}"/>
+     <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+     <Setter Property="HorizontalContentAlignment" Value="Right"/>
+     <Setter Property="VerticalContentAlignment" Value="Center"/>
+     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+     <Setter Property="MaxLength" Value="24"/>
+     <Setter Property="Padding" Value="9,0"/>
+     <Setter Property="BorderThickness" Value="0"/>
+     <Setter Property="Template">
+       <Setter.Value>
+         <ControlTemplate TargetType="TextBox">
+           <Grid>
+             <Border Name="InputFrame" CornerRadius="9" Background="{TemplateBinding Background}" BorderThickness="1" BorderBrush="Transparent"/>
+             <ScrollViewer Name="PART_ContentHost" Margin="1" Focusable="False"/>
+           </Grid>
+           <ControlTemplate.Triggers>
+             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="InputFrame" Property="BorderBrush" Value="{DynamicResource Stroke}"/></Trigger>
+             <Trigger Property="IsKeyboardFocusWithin" Value="True">
+               <Setter TargetName="InputFrame" Property="BorderBrush" Value="{DynamicResource FocusStroke}"/>
+               <Setter TargetName="InputFrame" Property="BorderThickness" Value="2"/>
+               <Setter TargetName="InputFrame" Property="Background" Value="{DynamicResource Surface}"/>
+             </Trigger>
+             <Trigger Property="Tag" Value="Invalid">
+               <Setter TargetName="InputFrame" Property="BorderBrush" Value="{DynamicResource Danger}"/>
+             </Trigger>
+             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".52"/></Trigger>
+           </ControlTemplate.Triggers>
+         </ControlTemplate>
+       </Setter.Value>
+     </Setter>
+   </Style>
+   <Style x:Key="Focus" TargetType="Control">
+     <Setter Property="Template">
+       <Setter.Value><ControlTemplate>
+         <Border Margin="-1" BorderBrush="{DynamicResource FocusStroke}" BorderThickness="2" CornerRadius="9"/>
+       </ControlTemplate></Setter.Value>
+     </Setter>
+   </Style>
+   <Style TargetType="Button">
+     <Setter Property="Background" Value="Transparent"/>
+     <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+     <Setter Property="Height" Value="32"/>
+     <Setter Property="HorizontalContentAlignment" Value="Center"/>
+     <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+     <Setter Property="Cursor" Value="Hand"/>
+     <Setter Property="Padding" Value="8,0"/>
+     <Setter Property="Template">
+       <Setter.Value>
+         <ControlTemplate TargetType="Button">
+           <Grid Background="Transparent">
+             <Grid Name="Face" RenderTransformOrigin=".5,.5">
+               <Border Name="Tile" Background="{TemplateBinding Background}" CornerRadius="17"/>
+               <Border Name="Wash" Background="{TemplateBinding Foreground}" CornerRadius="17" Opacity="0" IsHitTestVisible="False"/>
+               <Border BorderThickness="1" CornerRadius="17" Padding="{TemplateBinding Padding}">
+                 <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+               </Border>
+             </Grid>
+           </Grid>
+           <ControlTemplate.Triggers>
+             <Trigger Property="IsEnabled" Value="False">
+               <Setter TargetName="Face" Property="Opacity" Value=".48"/>
+             </Trigger>
+           </ControlTemplate.Triggers>
+         </ControlTemplate>
+       </Setter.Value>
+     </Setter>
+   </Style>
+   <Style x:Key="DayCell" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+     <Setter Property="BorderBrush" Value="Transparent"/>
+     <Setter Property="Template">
+       <Setter.Value>
+         <ControlTemplate TargetType="Button">
+           <Grid Background="Transparent">
+             <Grid Name="Face" RenderTransformOrigin=".5,.5">
+               <Border CornerRadius="9" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1.5"/>
+               <Border CornerRadius="7" Background="{TemplateBinding Background}" Margin="3"/>
+               <Border Name="Wash" CornerRadius="7" Margin="3" Background="{TemplateBinding Foreground}" Opacity="0" IsHitTestVisible="False"/>
+               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+             </Grid>
+           </Grid>
+           <ControlTemplate.Triggers>
+             <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value=".45"/></Trigger>
+           </ControlTemplate.Triggers>
+         </ControlTemplate>
+       </Setter.Value>
+     </Setter>
+   </Style>
+   <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+     <Setter Property="FontSize" Value="13"/>
+     <Setter Property="Padding" Value="7,0"/>
+   </Style>
+   <Style x:Key="Glyph" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+     <Setter Property="Background" Value="Transparent"/>
+     <Setter Property="FontSize" Value="16"/>
+     <Setter Property="Padding" Value="0"/>
+     <Setter Property="Width" Value="32"/>
+   </Style>
+   <Style x:Key="Symbol" TargetType="Path">
+     <Setter Property="Stroke" Value="{DynamicResource Text}"/>
+     <Setter Property="StrokeThickness" Value="1.55"/>
+     <Setter Property="StrokeLineJoin" Value="Round"/>
+     <Setter Property="StrokeStartLineCap" Value="Round"/>
+     <Setter Property="StrokeEndLineCap" Value="Round"/>
+     <Setter Property="Width" Value="20"/>
+     <Setter Property="Height" Value="20"/>
+     <Setter Property="VerticalAlignment" Value="Center"/>
+   </Style>
+   <Style x:Key="Chevron" TargetType="Path" BasedOn="{StaticResource Symbol}">
+     <Setter Property="Width" Value="8"/>
+     <Setter Property="Height" Value="12"/>
+     <Setter Property="StrokeThickness" Value="1.45"/>
+     <Setter Property="Stroke" Value="{DynamicResource Muted}"/>
+     <Setter Property="Data" Value="M2,2 L6,6 2,10"/>
+     <Setter Property="Tag" Value="Next"/>
+   </Style>
+   <Geometry x:Key="RefreshPath">M17.1 7.4 A7.25 7.25 0 0 0 3.1 8 M17.1 3.5 V7.4 H13.2 M2.9 12.6 A7.25 7.25 0 0 0 16.9 12 M2.9 16.5 V12.6 H6.8</Geometry>
+   <Style x:Key="BackAction" TargetType="Button" BasedOn="{StaticResource Glyph}">
+     <Setter Property="HorizontalAlignment" Value="Left"/>
+     <Setter Property="AutomationProperties.Name" Value="{DynamicResource Lang.Back}"/>
+     <Setter Property="ToolTip" Value="{DynamicResource Lang.BackAlt}"/>
+     <Setter Property="AutomationProperties.AcceleratorKey" Value="Alt+Left"/>
+     <Setter Property="ContentTemplate">
+       <Setter.Value><DataTemplate><Path Style="{StaticResource Symbol}" Tag="Previous" Data="M16.5 10 H3.5 M9 4.4 L3.4 10 9 15.6"/></DataTemplate></Setter.Value>
+     </Setter>
+   </Style>
+   <Style x:Key="CloseAction" TargetType="Button" BasedOn="{StaticResource Glyph}">
+     <Setter Property="HorizontalAlignment" Value="Right"/>
+     <Setter Property="AutomationProperties.Name" Value="{DynamicResource Lang.Close}"/>
+     <Setter Property="ToolTip" Value="{DynamicResource Lang.CloseEsc}"/>
+     <Setter Property="ContentTemplate">
+       <Setter.Value><DataTemplate><Path Style="{StaticResource Symbol}" Data="M4.8 4.8 L15.2 15.2 M15.2 4.8 L4.8 15.2"/></DataTemplate></Setter.Value>
+     </Setter>
+   </Style>
+   <Style x:Key="RefreshAction" TargetType="Button" BasedOn="{StaticResource Glyph}">
+     <Setter Property="HorizontalAlignment" Value="Right"/>
+     <Setter Property="AutomationProperties.Name" Value="{DynamicResource Lang.Refresh}"/>
+     <Setter Property="ToolTip" Value="{DynamicResource Lang.RefreshF5}"/>
+     <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+     <Setter Property="RenderTransformOrigin" Value=".5,.5"/>
+     <Setter Property="ContentTemplate">
+       <Setter.Value><DataTemplate><Path Style="{StaticResource Symbol}" Data="{StaticResource RefreshPath}"/></DataTemplate></Setter.Value>
+     </Setter>
+     <Style.Triggers>
+       <Trigger Property="IsEnabled" Value="False">
+         <Setter Property="ToolTip" Value="{DynamicResource Lang.Refreshing}"/>
+         <Setter Property="AutomationProperties.Name" Value="{DynamicResource Lang.RefreshingName}"/>
+         <Setter Property="Cursor" Value="Arrow"/>
+       </Trigger>
+     </Style.Triggers>
+   </Style>
+   <Style x:Key="LinkAction" TargetType="Button" BasedOn="{StaticResource Action}">
+     <Setter Property="Height" Value="38"/>
+     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+     <Setter Property="Padding" Value="13,0"/>
+     <Setter Property="Background" Value="{DynamicResource Tint}"/>
+     <Setter Property="ContentTemplate">
+       <Setter.Value><DataTemplate>
+         <DockPanel>
+           <Path Style="{StaticResource Chevron}" DockPanel.Dock="Right"/>
+           <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+         </DockPanel>
+       </DataTemplate></Setter.Value>
+     </Setter>
+   </Style>
+   <Style TargetType="RadioButton">
+     <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+     <Setter Property="Cursor" Value="Hand"/>
+     <Setter Property="FontSize" Value="13"/>
+     <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+     <Setter Property="Template">
+       <Setter.Value>
+         <ControlTemplate TargetType="RadioButton">
+           <Grid Height="36" Background="Transparent">
+             <ContentPresenter Name="Face" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               TextElement.Foreground="{DynamicResource Text}" RenderTransformOrigin=".5,.5"/>
+             <!-- The selected label is clipped together with its background as it travels. -->
+             <Border Name="Choice" Visibility="Hidden" Background="{DynamicResource Accent}" CornerRadius="16"
+                     Margin="3" IsHitTestVisible="False">
+               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{DynamicResource OnAccent}"
+                                 RenderTransformOrigin=".5,.5" RenderTransform="{Binding RenderTransform, ElementName=Face}"/>
+             </Border>
+             <Border Name="Wash" Margin="3" CornerRadius="16" Background="{TemplateBinding Foreground}" Opacity="0" IsHitTestVisible="False"/>
+           </Grid>
+           <ControlTemplate.Triggers>
+             <Trigger Property="IsChecked" Value="True">
+               <Setter TargetName="Choice" Property="Visibility" Value="Visible"/>
+               <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
+             </Trigger>
+             <Trigger Property="IsEnabled" Value="False">
+               <Setter TargetName="Face" Property="Opacity" Value=".45"/>
+             </Trigger>
+           </ControlTemplate.Triggers>
+         </ControlTemplate>
+       </Setter.Value>
+     </Setter>
+   </Style>
+   <Style x:Key="Shell" TargetType="Border">
+     <Setter Property="Background" Value="{DynamicResource Card}"/>
+     <Setter Property="BorderBrush" Value="{DynamicResource Hairline}"/>
+     <Setter Property="CornerRadius" Value="0"/>
+     <Setter Property="BorderThickness" Value="0"/>
+   </Style>
+   <Style x:Key="Group" TargetType="Border">
+     <Setter Property="CornerRadius" Value="19"/>
+     <Setter Property="Background" Value="{DynamicResource Hover}"/>
+     <Setter Property="Margin" Value="0,9,0,17"/>
+   </Style>
+   <Style TargetType="CheckBox">
+     <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+     <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+     <Setter Property="Cursor" Value="Hand"/>
+     <Setter Property="Height" Value="34"/>
+     <Setter Property="Template">
+       <Setter.Value>
+         <ControlTemplate TargetType="CheckBox">
+           <Grid Background="Transparent">
+             <Border Name="RowHover" Margin="-5,1" CornerRadius="9" IsHitTestVisible="False"/>
+             <ContentPresenter VerticalAlignment="Center" Margin="0,0,43,0"/>
+             <Grid Name="Face" HorizontalAlignment="Right" RenderTransformOrigin=".5,.5">
+             <Border Name="Rail" UseLayoutRounding="False" HorizontalAlignment="Right" CornerRadius="11" Background="{DynamicResource SwitchOff}" Width="36" Height="21">
+               <Ellipse Name="Handle" Margin="3,0" Width="15" Height="15" Fill="{DynamicResource SwitchHandle}" HorizontalAlignment="Left"/>
+             </Border>
+             <Border Name="Wash" Background="{DynamicResource Text}" CornerRadius="11" Opacity="0" IsHitTestVisible="False"/>
+             </Grid>
+           </Grid>
+           <ControlTemplate.Triggers>
+             <Trigger Property="IsChecked" Value="True">
+               <Setter TargetName="Rail" Property="Background" Value="{DynamicResource Accent}"/>
+               <Setter TargetName="Handle" Property="Fill" Value="{DynamicResource OnAccent}"/>
+             </Trigger>
+             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="RowHover" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".5"/></Trigger>
+           </ControlTemplate.Triggers>
+         </ControlTemplate>
+       </Setter.Value>
+     </Setter>
+   </Style>
+ </Window.Resources>
+ <Grid Margin="18,16,18,20">
+   <Border CornerRadius="22" Background="{DynamicResource Surface}">
+     <Border.Effect>
+       <DropShadowEffect ShadowDepth="3" Direction="270" BlurRadius="18" Color="Black" Opacity=".17"/>
+     </Border.Effect>
+   </Border>
+   <Border CornerRadius="22" BorderBrush="{DynamicResource Stroke}" Background="{DynamicResource Surface}" BorderThickness="1" Padding="27,15,27,16">
+     <Grid>
+       <DockPanel x:Name="Details">
+         <Grid DockPanel.Dock="Top" Margin="0,0,-6,9">
+           <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+           <TextBlock Name="DetailsTitle" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Text="TOKENER"/>
+           <Border Grid.Column="1" Name="PlanBox" Background="{DynamicResource Tint}" CornerRadius="12" Padding="9,3" Margin="9,0,6,0" HorizontalAlignment="Left" VerticalAlignment="Center">
+             <TextBlock Name="Plan" Foreground="{DynamicResource Muted}" FontSize="{DynamicResource Lang.DetailMetaSize}" TextTrimming="CharacterEllipsis"/>
+           </Border>
+           <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
+             <Button Name="OpenReplay" Style="{StaticResource Glyph}" Margin="0,0,4,0" ToolTip="{DynamicResource Lang.QuotaReplayCtrlH}" AutomationProperties.Name="{DynamicResource Lang.QuotaReplay}">
+               <Path Style="{StaticResource Symbol}" Data="{StaticResource HistorySymbol}"/>
+             </Button>
+             <Button Name="OpenInbox" Style="{StaticResource Glyph}" ToolTip="{DynamicResource Lang.Notifications}" AutomationProperties.Name="{DynamicResource Lang.Notifications}">
+               <Grid Width="20" Height="20">
+                 <Path Style="{StaticResource Symbol}" Data="M3.1,14.3 Q2.45,14.3 2.95,13.45 C4.4,11.8 4.5,10.7 4.5,8.1 V7.6 A5.5,5.5 0 0 1 15.5,7.6 V8.1 C15.5,10.7 15.6,11.8 17.05,13.45 Q17.55,14.3 16.9,14.3 Z M8,16.7 Q10,19.2 12,16.7"/>
+                 <Path Name="BellMute" Style="{StaticResource Symbol}" Data="M2.3 2.3 L17.7 17.7" Visibility="Collapsed"/>
+                 <Border Name="UnreadBadge" Background="{DynamicResource Danger}" BorderBrush="{DynamicResource Surface}" BorderThickness="1.5" MinWidth="16" Height="16"
+                         CornerRadius="8" Padding="2,0" Margin="9,-5,-6,0" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed">
+                   <TextBlock Name="Unread" FontSize="9" FontWeight="Bold" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{DynamicResource OnDanger}"/>
+                 </Border>
+               </Grid>
+             </Button>
+             <Button Name="Refresh" Margin="4,0" Content="{DynamicResource Lang.Refresh}" Style="{StaticResource RefreshAction}">
+               <Button.RenderTransform><RotateTransform x:Name="Spin"/></Button.RenderTransform>
+             </Button>
+             <Button Name="Settings" Style="{StaticResource Glyph}" ToolTip="{DynamicResource Lang.Settings}" AutomationProperties.Name="{DynamicResource Lang.Settings}">
+               <Path Style="{StaticResource Symbol}" Data="M2.4 6 H5 M10.2 6 H17.6 M2.4 14 H10 M15.2 14 H17.6 M5 6 A2.6 2.6 0 1 0 10.2 6 A2.6 2.6 0 1 0 5 6 M10 14 A2.6 2.6 0 1 0 15.2 14 A2.6 2.6 0 1 0 10 14"/>
+             </Button>
+           </StackPanel>
+         </Grid>
+         <Grid DockPanel.Dock="Bottom" Name="Footer" Margin="0,7,0,0">
+           <Button Name="SyncDetails" HorizontalAlignment="Left" Padding="5,0" Margin="-5,0,0,0" ToolTip="{DynamicResource Lang.ViewSyncStatus}" AutomationProperties.Name="{DynamicResource Lang.ViewSyncStatus}">
+             <StackPanel Orientation="Horizontal">
+               <Ellipse Name="StatusDot" Width="6" Height="6" Margin="0,0,7,0" Fill="{DynamicResource Muted}"/>
+               <TextBlock Name="Status" Foreground="{DynamicResource Muted}" FontSize="{DynamicResource Lang.DetailMetaSize}" MaxWidth="186" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+               <Path Style="{StaticResource Chevron}" Margin="6,0,0,0" StrokeThickness="1.2"/>
+             </StackPanel>
+           </Button>
+           <Button x:Name="Usage" AutomationProperties.Name="{DynamicResource Lang.ViewUsageInBrowser}" HorizontalAlignment="Right" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}" Padding="13,0" ToolTip="{DynamicResource Lang.ViewCodexUsageInYourBrowser}">
+             <StackPanel Orientation="Horizontal">
+               <TextBlock Text="{DynamicResource Lang.ViewUsage}" FontSize="{DynamicResource Lang.DetailMetaSize}"/>
+               <Path Name="UsageArrow" Tag="External" Stroke="{DynamicResource OnAccent}" StrokeThickness="1.3" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="7,0,0,0" Width="11" Height="11" Data="M1 10 L10 1 M2 1 H10 V9"/>
+             </StackPanel>
+           </Button>
+         </Grid>
+         <ScrollViewer Name="DetailScroll" Style="{StaticResource PageScroll}">
+           <StackPanel Margin="6,0">
+             <Border Name="MessageBox" Style="{StaticResource Shell}" Margin="0,0,0,5" Padding="0,6,0,9">
+               <StackPanel>
+                 <TextBlock Name="WelcomeTitle" FontSize="21" FontWeight="SemiBold" Margin="0,6,0,7" Visibility="Collapsed"/>
+                 <TextBlock Name="Message" TextWrapping="Wrap" FontSize="{DynamicResource Lang.DetailBodySize}" LineHeight="21"/>
+                 <Button Name="Login" Content="{DynamicResource Lang.SignInWithChatGPT}" FontSize="{DynamicResource Lang.DetailBodySize}" FontWeight="SemiBold"
+                         Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}" Height="36"
+                         Margin="0,12,0,0" Visibility="Collapsed"/>
+               </StackPanel>
+             </Border>
+             <StackPanel Name="WelcomeGuide" Visibility="Collapsed" Margin="0,1,0,0">
+               <TextBlock Text="{DynamicResource Lang.FinishSigningInInYourBrowser}" Style="{StaticResource Hint}" HorizontalAlignment="Center"/>
+               <Border Height="1" Background="{DynamicResource Hairline}" Margin="0,17"/>
+               <TextBlock Text="{DynamicResource Lang.ReadingTheTaskbar}" FontWeight="SemiBold" Margin="0,0,0,8"/>
+               <Grid>
+                 <Grid.ColumnDefinitions><ColumnDefinition Width="52"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                 <Grid.RowDefinitions><RowDefinition Height="35"/><RowDefinition Height="35"/><RowDefinition Height="35"/></Grid.RowDefinitions>
+                 <Border Width="41" Height="26" HorizontalAlignment="Left" CornerRadius="9" Background="{DynamicResource Tint}">
+                   <TextBlock Text="5h" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                 </Border>
+                 <TextBlock Text="{DynamicResource Lang.OuterRing5HourQuotaLeft}" FontSize="{DynamicResource Lang.DetailBodySize}" Grid.Column="1" VerticalAlignment="Center"/>
+                 <Border Width="41" Height="26" Grid.Row="1" HorizontalAlignment="Left" CornerRadius="9" Background="{DynamicResource Tint}">
+                   <TextBlock Text="7d" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                 </Border>
+                 <TextBlock Text="{DynamicResource Lang.InnerRingWeeklyQuotaLeft}" FontSize="{DynamicResource Lang.DetailBodySize}" Grid.Row="1" Grid.Column="1" VerticalAlignment="Center"/>
+                 <Border Width="41" Height="26" Grid.Row="2" HorizontalAlignment="Left" CornerRadius="9" Background="{DynamicResource Tint}">
+                   <TextBlock Text="{DynamicResource Lang.Est}" FontSize="{DynamicResource Lang.DetailMetaSize}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                 </Border>
+                 <TextBlock Text="{DynamicResource Lang.OneLimitAddAMonthlyEstimate}" FontSize="{DynamicResource Lang.DetailBodySize}" Grid.Row="2" Grid.Column="1" VerticalAlignment="Center"/>
+               </Grid>
+               <TextBlock Text="{DynamicResource Lang.YourPlanDeterminesTheLimitsClick}" Style="{StaticResource Hint}" Margin="0,9,0,5"/>
+               <Button Name="WelcomeSettings" Style="{StaticResource Action}" HorizontalAlignment="Left" Margin="-7,0,0,0" Content="{DynamicResource Lang.GeneralSettingsAndPrivacy}"/>
+             </StackPanel>
+             <Border Name="QuotaBox" Style="{StaticResource Shell}">
+               <StackPanel>
+                 <ContentControl Name="First"/>
+                 <Border x:Name="Divider" Background="{DynamicResource Hairline}" Height="0" Margin="0,0"/>
+                 <ContentControl Name="Second"/>
+                 <Border Name="CreditBox" BorderThickness="0,1,0,0" Margin="0,0" BorderBrush="{DynamicResource Hairline}">
+                   <Grid Margin="0,13">
+                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                     <TextBlock Text="{DynamicResource Lang.CreditsLeft}" FontSize="{DynamicResource Lang.DetailBodySize}" VerticalAlignment="Center"/>
+                     <TextBlock Name="Credits" Grid.Column="1" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"
+                                FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                   </Grid>
+                 </Border>
+               </StackPanel>
+             </Border>
+             <StackPanel Name="MonthBox" Margin="0,4,0,6" Visibility="Collapsed">
+               <Grid>
+                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                 <DockPanel VerticalAlignment="Center" LastChildFill="False">
+                   <TextBlock Name="MonthTitle" Text="{DynamicResource Lang.MonthlyTokenEstimate}" VerticalAlignment="Center"
+                              TextTrimming="CharacterEllipsis" FontSize="{DynamicResource Lang.DetailLabelSize}" FontWeight="Medium"/>
+                   <Border Name="MonthLowTag" Style="{StaticResource QuotaWarning}" Visibility="Collapsed">
+                     <TextBlock Name="MonthLowLabel"/>
+                   </Border>
+                 </DockPanel>
+                 <TextBlock Name="MonthLeft" Grid.Column="1" FontSize="{DynamicResource Lang.DetailValueSize}" FontFamily="Segoe UI Variable Display, Segoe UI"
+                            FontWeight="SemiBold" Margin="8,0,0,0" Typography.NumeralAlignment="Tabular"/>
+               </Grid>
+               <Grid Name="MonthBar" Height="6" Margin="0,6,0,7">
+                 <Border Background="{DynamicResource Track}" CornerRadius="3"/>
+                 <Border Name="MonthFill" Background="{DynamicResource Long}" CornerRadius="3" HorizontalAlignment="Left"/>
+               </Grid>
+               <TextBlock Name="MonthInfo" FontSize="{DynamicResource Lang.DetailMetaSize}" TextWrapping="Wrap" LineHeight="{DynamicResource Lang.DetailLineHeight}" Foreground="{DynamicResource Muted}"/>
+             </StackPanel>
+             <Button Name="GoalStrip" Height="44" Margin="0,2,0,5" Padding="11,0" Visibility="Collapsed" Background="{DynamicResource Tint}" AutomationProperties.Name="{DynamicResource Lang.ViewTokenBudget}">
+               <Grid Width="310">
+                 <Grid.ColumnDefinitions><ColumnDefinition Width="70"/><ColumnDefinition/><ColumnDefinition Width="13"/></Grid.ColumnDefinitions>
+                 <TextBlock Text="{DynamicResource Lang.BudgetUsed}" VerticalAlignment="Center" FontSize="{DynamicResource Lang.DetailBodySize}"/>
+                 <UniformGrid Rows="1" Grid.Column="1">
+                   <StackPanel Name="DailyMeter" Margin="4,0,6,0" VerticalAlignment="Center">
+                     <Grid><TextBlock Text="{DynamicResource Lang.Today}" FontSize="{DynamicResource Lang.DetailMetaSize}" Foreground="{DynamicResource Muted}"/>
+                       <TextBlock Name="DailyPct" FontSize="{DynamicResource Lang.DetailMetaSize}" HorizontalAlignment="Right" FontWeight="SemiBold"/></Grid>
+                     <Grid Name="DailyTrack" Height="4" Margin="0,4,0,0">
+                       <Border CornerRadius="2" Background="{DynamicResource Hairline}"/>
+                       <Border Name="DailyFill" CornerRadius="2" Width="0" HorizontalAlignment="Left"/>
+                     </Grid>
+                   </StackPanel>
+                   <StackPanel Name="MonthlyMeter" Margin="6,0,4,0" VerticalAlignment="Center">
+                     <Grid><TextBlock Text="{DynamicResource Lang.Month}" FontSize="{DynamicResource Lang.DetailMetaSize}" Foreground="{DynamicResource Muted}"/>
+                       <TextBlock Name="MonthlyPct" FontSize="{DynamicResource Lang.DetailMetaSize}" HorizontalAlignment="Right" FontWeight="SemiBold"/></Grid>
+                     <Grid Name="MonthlyTrack" Height="4" Margin="0,4,0,0">
+                       <Border CornerRadius="2" Background="{DynamicResource Hairline}"/>
+                       <Border Name="MonthlyFill" CornerRadius="2" Width="0" HorizontalAlignment="Left"/>
+                     </Grid>
+                   </StackPanel>
+                 </UniformGrid>
+                 <Path Grid.Column="2" Style="{StaticResource Chevron}" HorizontalAlignment="Right"/>
+               </Grid>
+             </Button>
+             <UniformGrid Rows="1">
+               <Button Name="OpenPlanner" Background="{DynamicResource Tint}" Height="{DynamicResource Lang.DetailActionHeight}" Padding="13,0" Margin="0,5,4,6" HorizontalContentAlignment="Stretch" Visibility="Collapsed" AutomationProperties.Name="{DynamicResource Lang.Focus}" ToolTip="{DynamicResource Lang.PlanQuotaAndFocusTimeCtrl}">
+                 <Grid>
+                   <StackPanel Orientation="Horizontal">
+                     <Path Name="PlannerGlyph" Style="{StaticResource Symbol}" StrokeThickness="1.4" Margin="0,0,8,0"
+                           Data="M7.6 1.9 H12.4 M10 2 V4.2 M15.4 6 L17.1 4.3 M10 4.3 A6.9 6.9 0 1 1 9.99 4.3 Z M10 11.2 L12.6 8.6"/>
+                     <TextBlock Name="PlannerLabel" Text="{DynamicResource Lang.Focus}" FontSize="{DynamicResource Lang.DetailBodySize}" VerticalAlignment="Center"/>
+                   </StackPanel>
+                   <Path Style="{StaticResource Chevron}" HorizontalAlignment="Right"/>
+                 </Grid>
+               </Button>
+               <Button Name="ShowCards" Background="{DynamicResource Tint}" Height="{DynamicResource Lang.DetailActionHeight}" Padding="13,0" Margin="0,5,0,6" HorizontalContentAlignment="Stretch" Visibility="Collapsed" AutomationProperties.Name="{DynamicResource Lang.ViewResetCards}">
+                 <Grid>
+                   <StackPanel Orientation="Horizontal">
+                     <Path Style="{StaticResource Symbol}" StrokeThickness="1.35" Margin="0,0,8,0"
+                           Data="M4.8,4 H14.5 Q17.8,4 17.8,7 V13 Q17.8,16 14.5,16 H5.5 Q2.2,16 2.2,13 V7 Q2.2,4 4.8,4 Z M2.4,8 H17.6 M5.5,12.2 H8.4"/>
+                     <TextBlock Text="{DynamicResource Lang.ResetCards}" FontSize="{DynamicResource Lang.DetailBodySize}" VerticalAlignment="Center"/>
+                   </StackPanel>
+                   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                     <TextBlock Name="CardBrief" VerticalAlignment="Center" MaxWidth="50" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" FontSize="{DynamicResource Lang.DetailMetaSize}"/>
+                     <TextBlock Name="CardCount" VerticalAlignment="Center" MaxWidth="208" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" FontSize="{DynamicResource Lang.DetailMetaSize}"/>
+                     <Path Name="CardArrow" Style="{StaticResource Chevron}" Margin="9,0,0,0"/>
+                   </StackPanel>
+                 </Grid>
+               </Button>
+             </UniformGrid>
+             <Border Name="UsageCard" Style="{StaticResource Shell}" Margin="0,6,0,0" Padding="0,16,0,10" BorderThickness="0,1,0,0" Visibility="Collapsed">
+               <StackPanel>
+                 <Grid>
+                   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                   <TextBlock Text="{DynamicResource Lang.TokenUsage7Days}" FontSize="{DynamicResource Lang.DetailLabelSize}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                   <Button Name="Analyze" Grid.Column="1" Height="27" Margin="4,0,-5,0" Padding="5,0" FontSize="{DynamicResource Lang.DetailMetaSize}" AutomationProperties.Name="{DynamicResource Lang.ViewAnalytics}" ToolTip="{DynamicResource Lang.ViewUsageAndBudget}">
+                     <StackPanel Orientation="Horizontal">
+                       <TextBlock Text="{DynamicResource Lang.Analytics}" VerticalAlignment="Center"/>
+                       <Path Style="{StaticResource Chevron}" Margin="6,0,0,0" Stroke="{DynamicResource Text}"/>
+                     </StackPanel>
+                   </Button>
+                 </Grid>
+                 <Grid Margin="0,3,0,0">
+                   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                   <TextBlock Name="WeekHint" FontSize="{DynamicResource Lang.DetailMetaSize}" AutomationProperties.LiveSetting="Polite" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                   <TextBlock Name="WeekTotal" Grid.Column="1" FontSize="{DynamicResource Lang.DetailMetaSize}" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                 </Grid>
+                 <Canvas Name="Plot" Height="107" Background="Transparent" Margin="0,7,0,0" UseLayoutRounding="False"
+                         FocusVisualStyle="{StaticResource Focus}" AutomationProperties.Name="{DynamicResource Lang.TokenUsage7Days}"/>
+               </StackPanel>
+             </Border>
+           </StackPanel>
+         </ScrollViewer>
+       </DockPanel>
+       <DockPanel Name="ReplayPage" Visibility="Collapsed">
+         <Grid DockPanel.Dock="Top" Margin="-6,0,-6,0">
+           <Button Name="ReplayBack" Content="{DynamicResource Lang.Back}" Style="{StaticResource BackAction}"/>
+           <TextBlock Name="ReplayPageTitle" Text="{DynamicResource Lang.QuotaReplay}" Style="{StaticResource Heading}"/>
+           <Button Name="ReplayClear" Content="{DynamicResource Lang.Clear}" Style="{StaticResource Action}" HorizontalAlignment="Right" Foreground="{DynamicResource Muted}" AutomationProperties.Name="{DynamicResource Lang.ClearQuotaReplay}"/>
+         </Grid>
+         <Border DockPanel.Dock="Top" Style="{StaticResource Group}" Margin="0,9,0,12">
+           <UniformGrid Name="ReplayRanges" Rows="1" AutomationProperties.Name="{DynamicResource Lang.ReplayRange}">
+             <RadioButton Name="ReplayHour" GroupName="ReplayRanges" Content="{DynamicResource Lang.LastHour}"/>
+             <RadioButton Name="ReplayFive" GroupName="ReplayRanges" Content="{DynamicResource Lang.Last5Hours}" IsChecked="True"/>
+             <RadioButton Name="ReplayDay" GroupName="ReplayRanges" Content="{DynamicResource Lang.Last24Hours}"/>
+           </UniformGrid>
+         </Border>
+         <Border Name="EraseBar" DockPanel.Dock="Top" Visibility="Collapsed" CornerRadius="13" Padding="10,4" Margin="0,0,0,10" Background="{DynamicResource Tint}">
+           <DockPanel>
+             <Button Name="EraseNow" DockPanel.Dock="Right" Content="{DynamicResource Lang.Clear}" Style="{StaticResource Action}" Foreground="{DynamicResource Danger}" AutomationProperties.Name="{DynamicResource Lang.ConfirmClearingReplay}"/>
+             <Button Name="KeepReplay" DockPanel.Dock="Right" Content="{DynamicResource Lang.Cancel}" Style="{StaticResource Action}"/>
+             <TextBlock Text="{DynamicResource Lang.ClearThisSessionSReplay}" FontSize="13" VerticalAlignment="Center"/>
+           </DockPanel>
+         </Border>
+         <ScrollViewer Name="ReplayScroll" Style="{StaticResource PageScroll}">
+           <StackPanel Margin="6,0">
+             <StackPanel Name="ReplayEmpty" Visibility="Collapsed" Margin="0,44,0,10">
+               <Border Width="52" Height="52" Background="{DynamicResource Tint}" CornerRadius="26" Margin="0,0,0,13">
+                 <Path Style="{StaticResource Symbol}" Data="{StaticResource HistorySymbol}"/>
+               </Border>
+               <TextBlock Name="ReplayEmptyTitle" Style="{StaticResource Heading}"/>
+               <TextBlock Name="ReplayEmptyNote" Style="{StaticResource Hint}" Margin="14,9,14,0" TextAlignment="Center"/>
+             </StackPanel>
+             <StackPanel Name="ReplayData">
+               <Grid Height="28">
+                 <TextBlock Name="ReplayMoment" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
+                 <TextBlock Name="ReplayState" Style="{StaticResource Hint}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                   <Button Name="ReplayCompare" Content="{DynamicResource Lang.SetStart}" Visibility="Collapsed" Height="27" Padding="9,0" FontSize="12" Margin="0,0,5,0"/>
+                   <Button Name="ReplayLive" Content="{DynamicResource Lang.Latest}" Visibility="Collapsed" Height="27" Padding="10,0" Background="{DynamicResource Tint}" FontSize="12"/>
+                 </StackPanel>
+               </Grid>
+               <UniformGrid Name="ReplayValues" Rows="1" Margin="0,6,0,10">
+                 <StackPanel Name="ReplayFirst">
+                   <StackPanel Orientation="Horizontal">
+                     <Border Width="15" Height="3" CornerRadius="1.5" Background="{DynamicResource Short}" Margin="0,0,6,0"/>
+                     <TextBlock Name="ReplayFirstName" Style="{StaticResource Hint}"/>
+                   </StackPanel>
+                   <TextBlock Name="ReplayFirstLeft" FontSize="24" FontWeight="SemiBold"/>
+                 </StackPanel>
+                 <StackPanel Name="ReplaySecond">
+                   <StackPanel Orientation="Horizontal">
+                     <Path Data="M0 2 H5 M10 2 H15" Width="15" Height="4" Stroke="{DynamicResource Long}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                     <TextBlock Name="ReplaySecondName" Style="{StaticResource Hint}"/>
+                   </StackPanel>
+                   <TextBlock Name="ReplaySecondLeft" FontSize="24" FontWeight="SemiBold"/>
+                 </StackPanel>
+               </UniformGrid>
+               <Grid Height="144">
+                 <Canvas Name="ReplayPlot" Height="144" UseLayoutRounding="False" Background="Transparent" Cursor="Cross"
+                         Focusable="True" FocusVisualStyle="{StaticResource Focus}" AutomationProperties.Name="{DynamicResource Lang.QuotaRemainingOverTime}"
+                         AutomationProperties.HelpText="{DynamicResource Lang.UseTheArrowKeysToStep}"/>
+                 <Canvas Name="ReplayCursor" UseLayoutRounding="False" IsHitTestVisible="False"/>
+               </Grid>
+               <TextBlock Name="ReplayHint" Style="{StaticResource Hint}" Margin="0,3,0,10" AutomationProperties.LiveSetting="Polite"/>
+               <Border Name="PeakCard" Background="{DynamicResource Tint}" CornerRadius="15" Padding="12,10,12,7">
+                 <StackPanel>
+                   <TextBlock Text="{DynamicResource Lang.LargestDropIn15Minutes}" FontSize="13" FontWeight="SemiBold" Margin="2,0,0,3"/>
+                   <Button Name="JumpFirst" Background="Transparent" Height="34" HorizontalContentAlignment="Stretch" Padding="2,0">
+                     <DockPanel><Path DockPanel.Dock="Right" Style="{StaticResource Chevron}" Margin="8,0,0,0"/>
+                       <TextBlock Name="JumpFirstDelta" DockPanel.Dock="Right" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="13"/>
+                       <TextBlock Name="JumpFirstTime" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" FontSize="12"/>
+                     </DockPanel>
+                   </Button>
+                   <Button Name="JumpSecond" Background="Transparent" Height="34" HorizontalContentAlignment="Stretch" Padding="2,0">
+                     <DockPanel><Path DockPanel.Dock="Right" Style="{StaticResource Chevron}" Margin="8,0,0,0"/>
+                       <TextBlock Name="JumpSecondDelta" DockPanel.Dock="Right" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="13"/>
+                       <TextBlock Name="JumpSecondTime" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" FontSize="12"/>
+                     </DockPanel>
+                   </Button>
+                 </StackPanel>
+               </Border>
+               <StackPanel Name="ReplayEvents" Visibility="Collapsed" Margin="0,13,0,0">
+                 <TextBlock Text="{DynamicResource Lang.RecentChanges}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,5"/>
+                 <StackPanel Name="ReplayEventsList"/>
+               </StackPanel>
+             </StackPanel>
+             <TextBlock Name="ReplayPrivacy" Style="{StaticResource Hint}" Margin="0,11,0,5" Text="{DynamicResource Lang.OnlyOnlineReadingsFromTheLast}"/>
+           </StackPanel>
+         </ScrollViewer>
+       </DockPanel>
+       <DockPanel Name="PlannerPage" Visibility="Collapsed">
+         <Grid DockPanel.Dock="Top" Margin="-6,0,-6,9">
+           <Button Name="PlannerBack" Content="{DynamicResource Lang.Back}" Style="{StaticResource BackAction}"/>
+           <TextBlock Name="PlannerPageTitle" AutomationProperties.LiveSetting="Polite" Text="{DynamicResource Lang.Focus}" Style="{StaticResource Heading}"/>
+           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+             <Button Name="PlannerHelp" Style="{StaticResource Glyph}" ToolTip="{DynamicResource Lang.HowItWorks}" AutomationProperties.Name="{DynamicResource Lang.LearnHowFocusEstimatesWork}">
+               <Path Style="{StaticResource Symbol}" StrokeThickness="1.4" Data="M10 2 A8 8 0 1 1 9.99 2 Z M7.8 7.5 C7.9 4.5 12.7 4.7 12.3 7.7 C12.1 9.5 10 9.4 10 11.4 M10 14.25 L10 14.42"/>
+             </Button>
+             <Button Name="PlannerHistory" Style="{StaticResource Glyph}" Visibility="Collapsed" ToolTip="{DynamicResource Lang.Last5}" AutomationProperties.Name="{DynamicResource Lang.ViewSessionRecap}">
+               <Path Style="{StaticResource Symbol}" Data="M2.4 3.5 V8 H6.9 M2.5 8 A7.5 7.5 0 1 1 3.4 13.8 M10 6 V10 L13 12"/>
+             </Button>
+             <Button Name="PlannerRefresh" Style="{StaticResource RefreshAction}" Content="{DynamicResource Lang.Refresh}"/>
+           </StackPanel>
+         </Grid>
+         <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+           <Button Name="PlannerSecondary" DockPanel.Dock="Left" Height="38" Margin="0,0,8,0" Width="112" Background="{DynamicResource Tint}" Visibility="Collapsed"/>
+           <Button Name="PlannerAction" Height="38" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}" FontWeight="SemiBold" Content="{DynamicResource Lang.StartFocus}"/>
+         </DockPanel>
+         <ScrollViewer Name="PlannerScroll" Style="{StaticResource PageScroll}">
+           <StackPanel Name="PlannerBody" Margin="6,0">
+             <Border Name="PlanSummary" Background="{DynamicResource Tint}" CornerRadius="17" Padding="15,11,15,13">
+               <StackPanel>
+                 <Grid>
+                   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                   <StackPanel VerticalAlignment="Center">
+                     <TextBlock Name="PlannerKicker" Style="{StaticResource Hint}" Text="{DynamicResource Lang.EstimatedFinish}"/>
+                     <TextBlock Name="PlannerHeadline" Margin="0,0,0,1" FontFamily="Segoe UI Variable Display, Segoe UI, Microsoft YaHei UI" FontSize="23" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"/>
+                     <TextBlock Name="PlannerCaption" Style="{StaticResource Hint}"/>
+                   </StackPanel>
+                   <Grid Name="PlanDial" Grid.Column="1" Height="70" Width="70" VerticalAlignment="Center" IsHitTestVisible="False">
+                     <Viewbox>
+                       <Canvas Width="32" Height="32" UseLayoutRounding="False">
+                         <Ellipse Stroke="{DynamicResource Hairline}" StrokeThickness="1.55" Canvas.Left="1" Canvas.Top="1" Width="30" Height="30"/>
+                         <Path Name="DialArc" Stroke="{DynamicResource Short}" StrokeThickness="1.55" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                         <Path Name="DialTicks" Stroke="{DynamicResource Muted}" Opacity=".65" StrokeThickness=".33"/>
+                       </Canvas>
+                     </Viewbox>
+                     <StackPanel Name="DialLabel" VerticalAlignment="Center">
+                       <TextBlock Name="DialValue" FontSize="17" FontWeight="SemiBold" TextAlignment="Center"/>
+                       <TextBlock Name="DialUnit" FontSize="10" Foreground="{DynamicResource Muted}" TextAlignment="Center" Margin="0,-2,0,0" Text="{DynamicResource Lang.Min}"/>
+                     </StackPanel>
+                     <Path Name="DialDone" Visibility="Collapsed" Data="M3,11 L8,16 L18,5" Style="{StaticResource Symbol}" StrokeThickness="2.1"/>
+                   </Grid>
+                 </Grid>
+                 <ContentControl Name="FirstLane" HorizontalContentAlignment="Stretch" Focusable="False"/>
+                 <ContentControl Name="LastLane" HorizontalContentAlignment="Stretch" Focusable="False"/>
+                 <TextBlock Name="NoLanes" Style="{StaticResource Hint}" Margin="0,11,0,0" Visibility="Collapsed"/>
+               </StackPanel>
+             </Border>
+             <StackPanel Name="WatchPanel" Visibility="Collapsed" Margin="0,9,0,0">
+               <TextBlock Name="WatchHint" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite"/>
+               <Button Name="WatchButton" Margin="0,6,0,0" Height="34" Background="{DynamicResource Tint}"/>
+             </StackPanel>
+             <StackPanel Name="PlanOptions">
+               <Grid Margin="0,9,0,4">
+                 <TextBlock Text="{DynamicResource Lang.FocusDuration}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                 <TextBlock Name="PlanTimeInfo" HorizontalAlignment="Right" Style="{StaticResource Hint}" Text=""/>
+               </Grid>
+               <Border Style="{StaticResource Group}" Margin="0,0,0,1">
+                 <UniformGrid Name="PlanTime" Rows="1" AutomationProperties.Name="{DynamicResource Lang.FocusDuration}">
+                   <RadioButton Name="PlanTime25" Content="{DynamicResource Lang.Focus25}" GroupName="PlanTime" AutomationProperties.Name="{DynamicResource Lang.FocusFor25Minutes}"/>
+                   <RadioButton Name="PlanTime50" Content="{DynamicResource Lang.Focus50}" GroupName="PlanTime" AutomationProperties.Name="{DynamicResource Lang.FocusFor50Minutes}"/>
+                   <RadioButton Name="PlanTime90" Content="{DynamicResource Lang.Focus90}" GroupName="PlanTime" AutomationProperties.Name="{DynamicResource Lang.FocusFor90Minutes}"/>
+                   <RadioButton Name="PlanTime120" Content="{DynamicResource Lang.Focus120}" GroupName="PlanTime" AutomationProperties.Name="{DynamicResource Lang.FocusFor120Minutes}"/>
+                 </UniformGrid>
+               </Border>
+               <Grid Margin="0,9,0,4">
+                 <TextBlock Text="{DynamicResource Lang.Reserve}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                 <TextBlock Name="PlanReserveInfo" HorizontalAlignment="Right" Style="{StaticResource Hint}" Text="{DynamicResource Lang.AlertOnceAtTheThreshold}"/>
+               </Grid>
+               <Border Style="{StaticResource Group}" Margin="0,0,0,1">
+                 <UniformGrid Name="PlanReserve" Rows="1" AutomationProperties.Name="{DynamicResource Lang.Reserve}">
+                   <RadioButton Name="PlanReserve0" Content="0%" GroupName="PlanReserve" AutomationProperties.Name="{DynamicResource Lang.Reserve0}"/>
+                   <RadioButton Name="PlanReserve10" Content="10%" GroupName="PlanReserve" AutomationProperties.Name="{DynamicResource Lang.Reserve10}"/>
+                   <RadioButton Name="PlanReserve20" Content="20%" GroupName="PlanReserve" AutomationProperties.Name="{DynamicResource Lang.Reserve20}"/>
+                   <RadioButton Name="PlanReserve30" Content="30%" GroupName="PlanReserve" AutomationProperties.Name="{DynamicResource Lang.Reserve30}"/>
+                 </UniformGrid>
+               </Border>
+               <StackPanel Name="SpeedOptions">
+                 <Grid Margin="0,9,0,4">
+                   <TextBlock Text="{DynamicResource Lang.UsageRate}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                   <TextBlock Name="PlanSpeedInfo" HorizontalAlignment="Right" Style="{StaticResource Hint}" Text="{DynamicResource Lang.ForEstimatesOnly}"/>
+                 </Grid>
+                 <Border Style="{StaticResource Group}" Margin="0,0,0,1">
+                   <UniformGrid Name="PlanSpeed" Rows="1" AutomationProperties.Name="{DynamicResource Lang.UsageRate}">
+                     <RadioButton Name="PlanSpeedLight" Content="{DynamicResource Lang.Half}" GroupName="PlanSpeed" AutomationProperties.Name="{DynamicResource Lang.EstimateAtHalfSpeed}"/>
+                     <RadioButton Name="PlanSpeedRecent" Content="{DynamicResource Lang.Recent}" GroupName="PlanSpeed" AutomationProperties.Name="{DynamicResource Lang.EstimateAtRecentSpeed}"/>
+                     <RadioButton Name="PlanSpeedHeavy" Content="{DynamicResource Lang.Double}" GroupName="PlanSpeed" AutomationProperties.Name="{DynamicResource Lang.EstimateAtDoubleSpeed}"/>
+                   </UniformGrid>
+                 </Border>
+               </StackPanel>
+               <StackPanel Name="PaceBudget" Margin="0,11,0,0" Visibility="Collapsed">
+                 <Grid>
+                   <TextBlock Text="{DynamicResource Lang.AllowancePer10Minutes}" FontWeight="SemiBold" FontSize="13"/>
+                   <TextBlock Style="{StaticResource Hint}" Text="{DynamicResource Lang.EvenlyPaced}" HorizontalAlignment="Right"/>
+                 </Grid>
+                 <TextBlock Name="PaceAmounts" Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+               </StackPanel>
+             </StackPanel>
+             <StackPanel Name="RoundPanel" Visibility="Collapsed" Margin="0,15,0,0">
+               <Grid>
+                 <TextBlock Name="RoundHeading" FontWeight="SemiBold" FontSize="14"/>
+                 <TextBlock Name="RoundTarget" FontSize="12" Foreground="{DynamicResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+               </Grid>
+               <TextBlock Name="RoundNote" Style="{StaticResource Hint}" Margin="0,5,0,0"/>
+               <TextBlock Name="RoundOutlook" Style="{StaticResource Hint}" Margin="0,4,0,0" Visibility="Collapsed"/>
+             </StackPanel>
+             <StackPanel Name="RecentPanel" Visibility="Collapsed" Margin="0,5,0,0">
+               <Grid>
+                 <TextBlock Name="RecentHeading" Text="{DynamicResource Lang.RecentSessions}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                 <Button Name="ClearRounds" Content="{DynamicResource Lang.Clear}" Style="{StaticResource Action}" HorizontalAlignment="Right" Foreground="{DynamicResource Muted}" Margin="0,0,-6,0" AutomationProperties.Name="{DynamicResource Lang.ClearAllSessionRecaps}"/>
+               </Grid>
+               <StackPanel Name="RecentList"/>
+             </StackPanel>
+             <TextBlock Name="PlannerNote" Style="{StaticResource Hint}" Margin="0,9,0,2"/>
+           </StackPanel>
+         </ScrollViewer>
+       </DockPanel>
+       <DockPanel Name="GuidePage" Visibility="Collapsed">
+         <Grid DockPanel.Dock="Top" Margin="-6,0,-6,10">
+           <Button Name="GuideBack" Content="{DynamicResource Lang.Back}" Style="{StaticResource BackAction}"/>
+           <TextBlock Name="GuidePageTitle" Text="{DynamicResource Lang.HowFocusWorks}" Style="{StaticResource Heading}"/>
+         </Grid>
+         <ScrollViewer Name="GuideScroll" Style="{StaticResource PageScroll}">
+           <StackPanel Margin="6,0">
+             <Border Background="{DynamicResource Tint}" CornerRadius="16" Padding="15,12">
+               <StackPanel>
+                 <TextBlock Text="{DynamicResource Lang.ReadingTheQuotaBar}" FontSize="14" FontWeight="SemiBold"/>
+                 <Grid Height="10" Margin="0,12,0,8">
+                   <Border Height="6" CornerRadius="3" Background="{DynamicResource Hairline}"/>
+                   <Border Height="6" CornerRadius="3" Width="228" HorizontalAlignment="Left" Background="{DynamicResource Short}" Opacity=".29"/>
+                   <Border Height="6" CornerRadius="3" Width="118" HorizontalAlignment="Left" Background="{DynamicResource Short}"/>
+                   <Border Width="2" Height="10" CornerRadius="1" HorizontalAlignment="Left" Background="{DynamicResource Text}" Margin="30,0,0,0"/>
+                 </Grid>
+                 <TextBlock Text="{DynamicResource Lang.TheSolidFillShowsWhatS}" Style="{StaticResource Hint}"/>
+               </StackPanel>
+             </Border>
+             <TextBlock Text="{DynamicResource Lang.PlanASession}" FontWeight="SemiBold" Margin="0,14,0,5"/>
+             <TextBlock Style="{StaticResource Hint}" Text="{DynamicResource Lang.ChooseADurationAndHowMuch}"/>
+             <TextBlock Text="{DynamicResource Lang.HowTimeIsEstimated}" FontWeight="SemiBold" Margin="0,14,0,5"/>
+             <TextBlock Style="{StaticResource Hint}" Text="{DynamicResource Lang.EachLimitIsTrackedSeparatelyEstimates}"/>
+             <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="{DynamicResource Lang.BasedOnYourRecentUsageThe}"/>
+             <TextBlock Text="{DynamicResource Lang.SessionsAndAlerts}" FontWeight="SemiBold" Margin="0,14,0,5"/>
+             <TextBlock Style="{StaticResource Hint}" Text="{DynamicResource Lang.YouCanCloseThePanelAfter}"/>
+             <TextBlock Text="{DynamicResource Lang.WhatRecapsInclude}" FontWeight="SemiBold" Margin="0,14,0,5"/>
+             <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="{DynamicResource Lang.RecapsCompareOnlineReadingsWithinThe}"/>
+           </StackPanel>
+         </ScrollViewer>
+       </DockPanel>
+       <DockPanel Name="AnalysisPage" Visibility="Collapsed">
+         <Grid DockPanel.Dock="Top" Margin="-6,0,-6,0">
+           <Button Name="AnalysisBack" Content="{DynamicResource Lang.Back}" Style="{StaticResource BackAction}"/>
+           <TextBlock Name="AnalysisPageTitle" Text="{DynamicResource Lang.Analytics}" Style="{StaticResource Heading}"/>
+           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+             <Button Name="GoalFromAnalysis" Style="{StaticResource Action}" Margin="0,0,4,0" Content="{DynamicResource Lang.Budget}" AutomationProperties.Name="{DynamicResource Lang.TokenBudget}"/>
+             <Button Name="AnalysisRefresh" Content="{DynamicResource Lang.Refresh}" Style="{StaticResource RefreshAction}"/>
+           </StackPanel>
+         </Grid>
+         <Border DockPanel.Dock="Top" Style="{StaticResource Group}" Margin="0,10,0,12">
+           <UniformGrid Rows="1" Name="Ranges">
+             <RadioButton Name="Range7" Content="{DynamicResource Lang.Range7}" GroupName="Ranges" IsChecked="True"/>
+             <RadioButton Name="Range14" Content="{DynamicResource Lang.Range14}" GroupName="Ranges"/>
+             <RadioButton Name="Range30" Content="{DynamicResource Lang.Range30}" GroupName="Ranges"/>
+             <RadioButton Name="RangeMonth" Content="{DynamicResource Lang.Month}" GroupName="Ranges" ToolTip="{DynamicResource Lang.MonthlyCalendar}"/>
+           </UniformGrid>
+         </Border>
+         <ScrollViewer Name="DayScroll" Style="{StaticResource PageScroll}">
+           <StackPanel Margin="6,0">
+             <TextBlock Name="Coverage" FontSize="12" Foreground="{DynamicResource Muted}"/>
+             <Grid Margin="0,2,0,0">
+               <TextBlock Name="AnalysisTotal" FontWeight="SemiBold" FontSize="24"/>
+               <TextBlock Name="Comparison" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
+             </Grid>
+             <TextBlock Name="AnalysisHint" AutomationProperties.LiveSetting="Polite" TextTrimming="CharacterEllipsis" FontSize="12" Margin="0,4,0,0" Foreground="{DynamicResource Muted}"/>
+             <Canvas Name="AnalysisPlot" Height="119" Background="Transparent" Margin="0,8,0,0" UseLayoutRounding="False" FocusVisualStyle="{StaticResource Focus}" AutomationProperties.Name="{DynamicResource Lang.DailyTokenUsage}"/>
+             <StackPanel Name="CalendarBox" Visibility="Collapsed" Margin="0,8,0,0">
+               <UniformGrid Name="Weekdays" Columns="7" Height="23"/>
+               <UniformGrid Name="CalendarDays" Columns="7" KeyboardNavigation.DirectionalNavigation="Contained"/>
+               <Grid Margin="1,5,1,0">
+                 <TextBlock Text="{DynamicResource Lang.NoData}" Style="{StaticResource Hint}"/>
+                 <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                   <TextBlock Text="{DynamicResource Lang.Less}" Style="{StaticResource Hint}"/>
+                   <StackPanel Name="Scale" Orientation="Horizontal" Margin="5,0"/>
+                   <TextBlock Text="{DynamicResource Lang.More}" Style="{StaticResource Hint}"/>
+                 </StackPanel>
+               </Grid>
+             </StackPanel>
+             <Border Background="{DynamicResource Tint}" Padding="12,10" CornerRadius="14" Margin="0,9">
+               <Grid>
+                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                 <StackPanel><TextBlock FontSize="12" Foreground="{DynamicResource Muted}" Text="{DynamicResource Lang.DailyAverage}"/><TextBlock Name="Mean" FontSize="15" FontWeight="SemiBold" Margin="0,3,0,0"/></StackPanel>
+                 <StackPanel Grid.Column="1"><TextBlock FontSize="12" Foreground="{DynamicResource Muted}" Name="PeakLabel" Text="{DynamicResource Lang.PeakDay}"/><TextBlock Name="Peak" FontSize="15" FontWeight="SemiBold" Margin="0,3,0,0"/></StackPanel>
+                 <StackPanel Grid.Column="2" HorizontalAlignment="Right"><TextBlock FontSize="12" Foreground="{DynamicResource Muted}" Text="{DynamicResource Lang.ActiveDays}"/><TextBlock Name="Active" FontSize="15" FontWeight="SemiBold" Margin="0,3,0,0"/></StackPanel>
+               </Grid>
+             </Border>
+             <Grid>
+               <TextBlock Text="{DynamicResource Lang.DailyBreakdown}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+               <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                 <Button Name="SortDays" FontSize="12" Foreground="{DynamicResource Muted}" Content="{DynamicResource Lang.SortByUsage}"/>
+                 <Button Name="CopyDays" FontSize="12" Background="{DynamicResource Tint}" Content="{DynamicResource Lang.Copy}" Height="26"/>
+                 <Button Name="ExportDays" Content="{DynamicResource Lang.ExportCSV}" FontSize="12" Margin="5,0,0,0" Height="26" Background="{DynamicResource Tint}" ToolTip="{DynamicResource Lang.SaveDatesAndTokenCountsCtrl}"/>
+               </StackPanel>
+             </Grid>
+             <TextBlock Name="ReportFeedback" Visibility="Collapsed" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite" Margin="0,3,0,6"/>
+             <StackPanel Name="Days"/>
+             <TextBlock Name="AnalysisNote" FontSize="11" Margin="0,8,0,0" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+           </StackPanel>
+         </ScrollViewer>
+       </DockPanel>
+       <DockPanel Name="BudgetPage" Visibility="Collapsed">
+         <Grid DockPanel.Dock="Top" Margin="-6,0,-6,12">
+           <Button Name="BudgetBack" Content="{DynamicResource Lang.Back}" Style="{StaticResource BackAction}"/>
+           <TextBlock Text="{DynamicResource Lang.PersonalBudget}" Style="{StaticResource Heading}"/>
+           <Button Name="BudgetClear" Content="{DynamicResource Lang.Clear}" HorizontalAlignment="Right" Style="{StaticResource Action}" Foreground="{DynamicResource Muted}" ToolTip="{DynamicResource Lang.ClearAFieldAndSaveTo}"/>
+         </Grid>
+         <StackPanel DockPanel.Dock="Bottom">
+           <TextBlock Name="BudgetError" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Danger}" AutomationProperties.LiveSetting="Assertive" Margin="0,5" Visibility="Collapsed"/>
+           <Button Name="SaveBudget" Content="{DynamicResource Lang.SaveBudget}" Margin="0,9,0,0" Height="36" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}"/>
+         </StackPanel>
+         <ScrollViewer Name="BudgetScroll" Style="{StaticResource PageScroll}">
+           <StackPanel Margin="6,0">
+             <Border Background="{DynamicResource Tint}" CornerRadius="16" Padding="14,12">
+               <StackPanel>
+                 <Grid>
+                   <TextBlock Text="{DynamicResource Lang.UsedToday}" Style="{StaticResource Hint}"/>
+                   <TextBlock Name="BudgetPeriod" HorizontalAlignment="Right" Style="{StaticResource Hint}"/>
+                 </Grid>
+                 <Grid Margin="0,2,0,0">
+                   <TextBlock Name="TodaySpent" FontSize="21" FontWeight="SemiBold"/>
+                   <TextBlock Name="MonthSpent" HorizontalAlignment="Right" FontSize="21" FontWeight="SemiBold"/>
+                 </Grid>
+                 <Grid Margin="0,4,0,0">
+                   <TextBlock Name="DailyState" Style="{StaticResource Hint}"/>
+                   <TextBlock Name="MonthState" HorizontalAlignment="Right" Style="{StaticResource Hint}"/>
+                 </Grid>
+                 <Border Background="{DynamicResource Hairline}" Height="1" Margin="0,9"/>
+                 <TextBlock Name="Forecast" Style="{StaticResource Hint}" ToolTip="{DynamicResource Lang.TheMonthEndForecastUsesThe}"/>
+                 <TextBlock Name="Allowance" Style="{StaticResource Hint}" Margin="0,2,0,0" Visibility="Collapsed"/>
+               </StackPanel>
+             </Border>
+             <Grid Margin="0,9,0,3">
+               <TextBlock Text="{DynamicResource Lang.TokenGoals}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+               <Button Name="UseAverage" Content="{DynamicResource Lang.Use7DayAverage}" Style="{StaticResource Action}" FontSize="12" HorizontalAlignment="Right" Margin="0,0,-6,0" ToolTip="{DynamicResource Lang.UseTheLastSevenFullDays}"/>
+             </Grid>
+             <Grid Height="42">
+               <TextBlock Text="{DynamicResource Lang.DailyBudget}" VerticalAlignment="Center"/>
+               <TextBox Name="DailyInput" Width="204" Margin="0,3" HorizontalAlignment="Right" Style="{StaticResource Field}" AutomationProperties.Name="{DynamicResource Lang.DailyTokenBudget}"/>
+             </Grid>
+             <Grid Height="42">
+               <TextBlock Text="{DynamicResource Lang.MonthlyBudget}" VerticalAlignment="Center"/>
+               <TextBox Name="MonthInput" Width="204" Margin="0,3" HorizontalAlignment="Right" Style="{StaticResource Field}" AutomationProperties.Name="{DynamicResource Lang.MonthlyTokenBudget}"/>
+             </Grid>
+             <TextBlock Text="{DynamicResource Lang.Enter500KOr15MLeave}" Style="{StaticResource Hint}" Margin="0,4,0,6"/>
+             <CheckBox Name="GoalNotify" Content="{DynamicResource Lang.AlertAt80And100}"/>
+             <TextBlock Name="GoalNote" Style="{StaticResource Hint}" Margin="0,5,0,0"/>
+           </StackPanel>
+         </ScrollViewer>
+       </DockPanel>
+       <DockPanel Name="InboxPage" Visibility="Collapsed">
+         <Grid DockPanel.Dock="Top" Margin="-6,0,-6,12">
+           <Button Name="InboxBack" Content="{DynamicResource Lang.Back}" Style="{StaticResource BackAction}"/>
+           <TextBlock Text="{DynamicResource Lang.Notifications}" Style="{StaticResource Heading}"/>
+           <Button Name="ClearInbox" HorizontalAlignment="Right" Style="{StaticResource Action}" Content="{DynamicResource Lang.Clear}"/>
+         </Grid>
+         <TextBlock DockPanel.Dock="Bottom" Text="{DynamicResource Lang.KeepsUpTo30AlertsThis}" Style="{StaticResource Hint}" Margin="0,10,0,0"/>
+         <ScrollViewer Name="InboxScroll" Style="{StaticResource PageScroll}">
+           <StackPanel Margin="6,0">
+             <Border Background="{DynamicResource Tint}" CornerRadius="16" Padding="13,10">
+               <StackPanel>
+                 <TextBlock Name="MuteTitle" FontSize="14" FontWeight="SemiBold"/>
+                 <TextBlock Name="MuteHint" Style="{StaticResource Hint}" Margin="0,3,0,9"/>
+                 <UniformGrid Rows="1" Margin="-3,0">
+                   <Button Name="Mute30" Content="{DynamicResource Lang.Mute30}" FontSize="12" Height="28" Margin="3,0" Background="{DynamicResource Surface}"/>
+                   <Button Name="Mute60" Content="{DynamicResource Lang.Mute60}" FontSize="12" Height="28" Margin="3,0" Background="{DynamicResource Surface}"/>
+                   <Button Name="Mute240" Content="{DynamicResource Lang.Mute240}" FontSize="12" Height="28" Margin="3,0" Background="{DynamicResource Surface}"/>
+                   <Button Name="Unmute" Content="{DynamicResource Lang.Resume}" FontSize="12" Height="28" Margin="3,0" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}"/>
+                 </UniformGrid>
+               </StackPanel>
+             </Border>
+             <TextBlock Text="{DynamicResource Lang.RecentAlerts}" FontWeight="SemiBold" Margin="0,17,0,5"/>
+             <TextBlock Name="InboxEmpty" Style="{StaticResource Hint}" Margin="0,6" AutomationProperties.LiveSetting="Polite"/>
+             <StackPanel Name="InboxItems"/>
+           </StackPanel>
+         </ScrollViewer>
+       </DockPanel>
+       <DockPanel Name="ShieldPage" Visibility="Collapsed">
+         <Grid DockPanel.Dock="Top" Margin="0,0,-6,0">
+           <TextBlock Text="TOKENER" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+           <Button Name="ShieldClose" Content="{DynamicResource Lang.Close}" Style="{StaticResource CloseAction}"/>
+         </Grid>
+         <StackPanel VerticalAlignment="Center" Margin="8,0,8,20">
+           <TextBlock Text="{DynamicResource Lang.PresentationModeIsOn}" FontSize="23" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+           <TextBlock Style="{StaticResource Hint}" TextAlignment="Center" Text="{DynamicResource Lang.TaskbarReadingsAccountDetailsAndBanners}" Margin="0,12,0,22"/>
+           <Button Name="Reveal" Content="{DynamicResource Lang.ExitPresentationModeAndShowDetails}" HorizontalAlignment="Center" Height="36" Padding="18,0" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}"/>
+           <TextBlock Text="{DynamicResource Lang.YouCanAlsoTurnThisOff}" Style="{StaticResource Hint}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+         </StackPanel>
+       </DockPanel>
+       <DockPanel Name="SyncPage" Visibility="Collapsed">
+         <Grid DockPanel.Dock="Top" Margin="-6,0,-6,12">
+           <Button Name="SyncBack" Content="{DynamicResource Lang.Back}" Style="{StaticResource BackAction}"/>
+           <TextBlock Name="SyncPageTitle" Text="{DynamicResource Lang.SyncStatus}" Style="{StaticResource Heading}"/>
+           <Button Name="SyncNow" Content="{DynamicResource Lang.Refresh}" Style="{StaticResource RefreshAction}"/>
+         </Grid>
+         <ScrollViewer Name="SyncScroll" Style="{StaticResource PageScroll}">
+           <StackPanel Margin="6,0">
+             <Border Background="{DynamicResource Tint}" CornerRadius="16" Padding="14,12" Margin="0,0,0,8">
+               <StackPanel>
+                 <TextBlock Name="SyncTitle" FontWeight="SemiBold" FontSize="17"/>
+                 <TextBlock Name="SyncHint" Style="{StaticResource Hint}" Margin="0,5,0,0"/>
+               </StackPanel>
+             </Border>
+             <Grid Height="34"><TextBlock Text="{DynamicResource Lang.QuotaSource}" VerticalAlignment="Center" FontSize="13"/><TextBlock Name="SyncSource" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="13"/></Grid>
+             <Grid Height="34"><TextBlock Text="{DynamicResource Lang.LastVerified}" VerticalAlignment="Center" FontSize="13"/><TextBlock Name="SyncAt" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="13"/></Grid>
+             <Grid Height="34"><TextBlock Text="{DynamicResource Lang.NextCheck}" VerticalAlignment="Center" FontSize="13"/><TextBlock Name="SyncNext" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="13"/></Grid>
+             <Grid Height="34"><TextBlock Text="{DynamicResource Lang.DailyUsage}" VerticalAlignment="Center" FontSize="13"/><TextBlock Name="SyncStats" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="13"/></Grid>
+             <Grid Height="34"><TextBlock Text="{DynamicResource Lang.LocalSessions}" VerticalAlignment="Center" FontSize="13"/><TextBlock Name="SyncSessions" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="13"/></Grid>
+             <Grid Height="34"><TextBlock Text="{DynamicResource Lang.Taskbar}" VerticalAlignment="Center" FontSize="13"/><TextBlock Name="SyncBadge" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="13"/></Grid>
+             <Border Background="{DynamicResource Hairline}" Height="1" Margin="0,8,0,12"/>
+             <Button Name="CopySupport" Content="{DynamicResource Lang.CopyDiagnostics}" Background="{DynamicResource Tint}"/>
+             <TextBlock Name="SupportFeedback" Margin="0,4,0,0" Style="{StaticResource Hint}" Foreground="{DynamicResource Danger}" AutomationProperties.LiveSetting="Polite"/>
+             <TextBlock Text="{DynamicResource Lang.OnlyAppVersionComponentTypesAnd}" Style="{StaticResource Hint}" Margin="0,3,0,0"/>
+           </StackPanel>
+         </ScrollViewer>
+       </DockPanel>
+       <DockPanel Name="CardsPage" Visibility="Collapsed">
+         <Grid DockPanel.Dock="Top" Margin="-6,0,-6,14">
+           <Button Name="CardsBack" Content="{DynamicResource Lang.Back}" Style="{StaticResource BackAction}"/>
+           <TextBlock Text="{DynamicResource Lang.ResetCards}" Style="{StaticResource Heading}"/>
+           <Button Name="CardsRefresh" Content="{DynamicResource Lang.Refresh}" Style="{StaticResource RefreshAction}"/>
+         </Grid>
+         <ScrollViewer Name="CardScroll" Style="{StaticResource PageScroll}">
+           <StackPanel Margin="6,0">
+             <Border Background="{DynamicResource Tint}" CornerRadius="15" Padding="16,13">
+               <StackPanel>
+                 <TextBlock Name="CardsTotal" FontSize="18" FontWeight="SemiBold"/>
+                 <TextBlock Name="CardsNote" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12" LineHeight="19" Margin="0,5,0,0"/>
+               </StackPanel>
+             </Border>
+               <StackPanel Name="CardList"/>
+             <TextBlock Name="CardsStatus" FontSize="12" Foreground="{DynamicResource Muted}" Margin="2,14,0,0"/>
+           </StackPanel>
+         </ScrollViewer>
+       </DockPanel>
+       <DockPanel x:Name="Preferences" Visibility="Collapsed">
+         <Grid DockPanel.Dock="Top" Margin="-6,0,-6,12">
+           <Button Name="Back" Content="{DynamicResource Lang.Back}" Style="{StaticResource BackAction}"/>
+           <TextBlock Name="PreferencesTitle" Text="{DynamicResource Lang.Settings}" Style="{StaticResource Heading}"/>
+           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+             <Button Name="Coffee" Style="{StaticResource Action}" Background="{DynamicResource Tint}"
+                     Padding="10,0,12,0" Height="30" Margin="0,0,6,0"
+                     ToolTip="{DynamicResource Lang.CoffeeHint}" AutomationProperties.Name="{DynamicResource Lang.CoffeeName}">
+               <StackPanel Orientation="Horizontal">
+                 <Path Style="{StaticResource Symbol}" StrokeThickness="1.45" Margin="0,0,4,0"
+                       Data="M3 7.5 H14 V11.4 A5.5 5.5 0 0 1 3 11.4 Z M14 8 H15.5 A2.6 2.6 0 0 1 15.5 13.2 H14 M6.3 4.9 C4.9 3.6 7.1 3.1 6.1 1.8 M10.5 4.9 C9.1 3.6 11.3 3.1 10.3 1.8"/>
+                 <TextBlock Text="Coffee" FontWeight="Medium" VerticalAlignment="Center"/>
+               </StackPanel>
+             </Button>
+             <Button Name="Dismiss" Content="{DynamicResource Lang.Close}" Style="{StaticResource CloseAction}"/>
+           </StackPanel>
+         </Grid>
+         <Border DockPanel.Dock="Top" Style="{StaticResource Group}" Margin="0,0,0,13">
+           <UniformGrid Rows="1" Name="Sections">
+             <RadioButton Name="TabBar" Content="{DynamicResource Lang.TaskbarTab}" GroupName="Sections" IsChecked="True"/>
+             <RadioButton Name="TabDetail" Content="{DynamicResource Lang.Details}" GroupName="Sections"/>
+             <RadioButton Name="TabAlerts" Content="{DynamicResource Lang.Alerts}" GroupName="Sections"/>
+             <RadioButton Name="TabLook" Content="{DynamicResource Lang.Style}" GroupName="Sections"/>
+             <RadioButton Name="TabPet" Content="{DynamicResource Lang.Pet}" GroupName="Sections"/>
+             <RadioButton Name="TabGeneral" Content="{DynamicResource Lang.General}" GroupName="Sections"/>
+           </UniformGrid>
+         </Border>
+         <Grid DockPanel.Dock="Bottom" Margin="-7,10,-6,-4">
+           <Border Height="1" Background="{DynamicResource Hairline}" VerticalAlignment="Top" Margin="7,-5,6,0"/>
+           <TextBlock Name="Version" HorizontalAlignment="Left" Text="v3.5.6" FontSize="12" Margin="7,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Visibility="Collapsed"/>
+           <Button Name="Uninstall" Content="{DynamicResource Lang.Uninstall}" HorizontalAlignment="Center" Style="{StaticResource Action}"
+                   Visibility="Collapsed" Foreground="{DynamicResource Danger}" ToolTip="{DynamicResource Lang.UninstallTOKENERAndKeepPersonalSettings}"
+                   AutomationProperties.Name="{DynamicResource Lang.UninstallTOKENER}"/>
+           <Button Name="Defaults" Content="{DynamicResource Lang.ResetDisplay}" Style="{StaticResource Action}" HorizontalAlignment="Left" Foreground="{DynamicResource Muted}">
+             <Button.ContentTemplate>
+               <DataTemplate>
+                 <StackPanel Orientation="Horizontal">
+                   <Path Stroke="{DynamicResource Muted}" Style="{StaticResource Symbol}" StrokeThickness="1.45" Data="M4 4 V9 H9 M4.2 8.5 A6.1 6.1 0 1 1 4.2 12.3" Margin="-2,0,4,0"/>
+                   <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+                 </StackPanel>
+               </DataTemplate>
+             </Button.ContentTemplate>
+           </Button>
+           <Button x:Name="Exit" HorizontalAlignment="Right" AutomationProperties.Name="{DynamicResource Lang.Quit}" ToolTip="{DynamicResource Lang.QuitTOKENERAndStopBackgroundSync}">
+             <Button.Style>
+               <Style TargetType="Button" BasedOn="{StaticResource Action}">
+                 <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                 <Style.Triggers>
+                   <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Danger}"/></Trigger>
+                 </Style.Triggers>
+               </Style>
+             </Button.Style>
+             <StackPanel Orientation="Horizontal">
+               <Path Style="{StaticResource Symbol}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.45" Data="M10 3.1 V10 M6.4 5.2 A6.35 6.35 0 1 0 13.6 5.2" Margin="0,0,4,0"/>
+               <TextBlock Text="{DynamicResource Lang.Quit}" VerticalAlignment="Center"/>
+             </StackPanel>
+           </Button>
+         </Grid>
+         <ScrollViewer Name="SettingsScroll" Style="{StaticResource PageScroll}">
+           <StackPanel Margin="6,0">
+             <StackPanel Name="BarOptions">
+                 <Border Background="{DynamicResource Tint}" Padding="13,8" CornerRadius="16" Margin="0,0,0,13">
+                   <Grid>
+                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                     <StackPanel VerticalAlignment="Center" Margin="0,0,6,0">
+                       <TextBlock Text="{DynamicResource Lang.TaskbarPreview}" FontWeight="SemiBold"/>
+                       <TextBlock Name="BarPreviewHint" FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                     </StackPanel>
+                     <Border Grid.Column="1" Background="{DynamicResource PreviewBar}" CornerRadius="12" Padding="5,3" ToolTip="{DynamicResource Lang.UpdatesAsYouChangeSettings}">
+                       <Rectangle Name="BarPreview" Height="40" HorizontalAlignment="Center"/>
+                     </Border>
+                   </Grid>
+                 </Border>
+                 <TextBlock Name="FormatTitle" Text="{DynamicResource Lang.Display}" FontWeight="SemiBold"/>
+                 <Border Style="{StaticResource Group}">
+                   <UniformGrid Rows="1" Name="Format">
+                     <RadioButton Content="{DynamicResource Lang.RingsNumbers}" GroupName="Format"/>
+                     <RadioButton Content="{DynamicResource Lang.RingsOnly}" GroupName="Format"/>
+                     <RadioButton Content="{DynamicResource Lang.NumbersOnly}" GroupName="Format"/>
+                   </UniformGrid>
+                 </Border>
+                 <TextBlock Name="ModeTitle" Text="{DynamicResource Lang.QuotaWindows}" FontWeight="SemiBold"/>
+                 <Border Name="ModeGroup" Style="{StaticResource Group}">
+                   <UniformGrid Rows="1" x:Name="Mode">
+                     <RadioButton Content="{DynamicResource Lang.All}" GroupName="View"/>
+                     <RadioButton x:Name="Mode1" Content="{DynamicResource Lang.FiveHours}" GroupName="View"/>
+                     <RadioButton x:Name="Mode2" Content="{DynamicResource Lang.Weekly}" GroupName="View"/>
+                   </UniformGrid>
+                 </Border>
+                 <CheckBox Name="OptLabels" Content="{DynamicResource Lang.PeriodLabels5h7d}"/>
+                 <CheckBox Name="OptBadge" Content="{DynamicResource Lang.ShowTaskbarReadings}" ToolTip="{DynamicResource Lang.YouCanStillOpenTOKENERFrom}"/>
+                 <CheckBox Name="OptTooltip" Content="{DynamicResource Lang.HoverDetails}"/>
+             </StackPanel>
+             <StackPanel Name="DetailOptions" Visibility="Collapsed">
+                 <StackPanel.Resources>
+                   <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                     <Setter Property="Height" Value="32"/>
+                   </Style>
+                 </StackPanel.Resources>
+                 <CheckBox Name="OptPlan" Content="{DynamicResource Lang.Plan}"/>
+                 <CheckBox Name="OptShort" Content="{DynamicResource Lang.FiveHourQuota}"/>
+                 <CheckBox Name="OptWeek" Content="{DynamicResource Lang.WeeklyQuota}"/>
+                 <CheckBox Name="OptBars" Content="{DynamicResource Lang.ProgressBars}"/>
+                 <CheckBox Name="OptTime" Content="{DynamicResource Lang.NextReset}"/>
+                 <CheckBox Name="OptCountdown" Content="{DynamicResource Lang.ResetCountdown}"/>
+                 <CheckBox Name="OptCredits" Content="{DynamicResource Lang.CreditsLeft}"/>
+                 <CheckBox Name="OptPlanner" Content="{DynamicResource Lang.Focus}" ToolTip="{DynamicResource Lang.HidesTheShortcutAndTaskbarTimer}"/>
+                 <CheckBox Name="OptCards" Content="{DynamicResource Lang.ResetCards}"/>
+                 <CheckBox Name="OptMonth" Content="{DynamicResource Lang.MonthlyRingForSingleLimits}" ToolTip="{DynamicResource Lang.RequiresTokenUsageAndAnalytics}"/>
+                 <CheckBox Name="OptTokens" Content="{DynamicResource Lang.TokenUsageAndAnalytics}"/>
+                 <CheckBox Name="OptGoals" Content="{DynamicResource Lang.BudgetProgress}" ToolTip="{DynamicResource Lang.AppearsWhenYouSetABudget}"/>
+                 <CheckBox Name="OptReplay" Content="{DynamicResource Lang.QuotaReplayClearsWhenDisabled}" ToolTip="{DynamicResource Lang.KeepsUpTo24HoursOf}"/>
+                 <CheckBox Name="OptInbox" Content="{DynamicResource Lang.NotificationsShortcut}"/>
+                 <CheckBox Name="OptStatus" Content="{DynamicResource Lang.LastUpdated}"/>
+                 <CheckBox Name="OptUsage" Content="{DynamicResource Lang.ViewUsageButton}"/>
+             </StackPanel>
+             <StackPanel Name="AlertOptions" Visibility="Collapsed">
+               <StackPanel.Resources>
+                 <Style TargetType="TextBox" BasedOn="{StaticResource Field}">
+                   <Setter Property="Padding" Value="3,0"/>
+                   <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                 </Style>
+               </StackPanel.Resources>
+               <Button Name="InboxFromSettings" Content="{DynamicResource Lang.NotificationsAndMute}" Style="{StaticResource LinkAction}" Margin="0,0,0,8"/>
+               <Button Name="GoalFromSettings" Content="{DynamicResource Lang.TokenBudgetAndAlerts}" Style="{StaticResource LinkAction}" Margin="0,0,0,8"/>
+               <CheckBox Name="AlertLow" Content="{DynamicResource Lang.LowQuotaAlerts}"/>
+               <Grid Height="36">
+                 <TextBlock VerticalAlignment="Center" Text="{DynamicResource Lang.AlertThresholds}"/>
+                 <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                   <TextBox Name="Level1" MaxLength="2" AutomationProperties.Name="{DynamicResource Lang.FirstThreshold}" Width="43" Height="28" Margin="5,0,0,0"/>
+                   <TextBox Name="Level2" MaxLength="2" AutomationProperties.Name="{DynamicResource Lang.SecondThreshold}" Width="43" Height="28" Margin="5,0,0,0"/>
+                   <TextBox Name="Level3" MaxLength="2" AutomationProperties.Name="{DynamicResource Lang.ThirdThreshold}" Width="43" Height="28" Margin="5,0,0,0"/>
+                 </StackPanel>
+               </Grid>
+               <Grid Height="36">
+                 <TextBlock VerticalAlignment="Center" Text="{DynamicResource Lang.TurnRingsRedBelow}"/>
+                 <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                   <TextBox Name="WarnRed" MaxLength="2" AutomationProperties.Name="{DynamicResource Lang.RingWarningThreshold}" Width="43" Height="28" Margin="5,0,0,0"/>
+                 </StackPanel>
+               </Grid>
+               <TextBlock Name="AlertError" Foreground="{DynamicResource Danger}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,4" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+               <CheckBox Name="AlertRecovery" Content="{DynamicResource Lang.QuotaRestored}"/>
+               <CheckBox Name="AlertNew" Content="{DynamicResource Lang.NewResetCards}"/>
+               <CheckBox Name="AlertExpiry" Content="{DynamicResource Lang.ResetCardExpiry}"/>
+               <Border Background="{DynamicResource Hairline}" Height="1" Margin="0,6"/>
+               <CheckBox Name="AlertFullscreen" Content="{DynamicResource Lang.MuteInFullScreen}"/>
+               <CheckBox Name="AlertQuiet" Content="{DynamicResource Lang.ScheduledQuietHours}"/>
+               <Grid Height="36">
+                 <TextBlock VerticalAlignment="Center" Text="{DynamicResource Lang.QuietHours}"/>
+                 <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                   <TextBox Name="QuietStart" MaxLength="5" AutomationProperties.Name="{DynamicResource Lang.StartTime}" Width="66" Height="28" Margin="5,0,0,0"/>
+                   <TextBlock VerticalAlignment="Center" Margin="5,0,0,0" Text="{DynamicResource Lang.To}"/>
+                   <TextBox Name="QuietEnd" MaxLength="5" AutomationProperties.Name="{DynamicResource Lang.EndTime}" Width="66" Height="28" Margin="5,0,0,0"/>
+                 </StackPanel>
+               </Grid>
+               <TextBlock Name="QuietError" Foreground="{DynamicResource Danger}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,4" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+               <Button Name="TryAlert" Content="{DynamicResource Lang.PreviewAlert}" Background="{DynamicResource Tint}" Margin="0,4,0,0"/>
+             </StackPanel>
+             <StackPanel Name="LookOptions" Visibility="Collapsed">
+               <Border Background="{DynamicResource Tint}" CornerRadius="16" Padding="13,7" Margin="0,0,0,6">
+                 <Grid>
+                   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                   <StackPanel VerticalAlignment="Center" Margin="0,0,6,0">
+                     <TextBlock Name="LookPlan" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                     <TextBlock Name="LookKind" FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                   </StackPanel>
+                   <Border Grid.Column="1" Background="{DynamicResource PreviewBar}" CornerRadius="12" Padding="5,3" ToolTip="{DynamicResource Lang.LiveTaskbarPreview}">
+                     <Rectangle Name="BadgePreview" Height="40" HorizontalAlignment="Center"/>
+                   </Border>
+                 </Grid>
+               </Border>
+               <Border Name="QuickGroup" Style="{StaticResource Group}" Margin="0,1,0,6">
+                 <UniformGrid Name="QuickView" Rows="1">
+                   <RadioButton Name="QuickAll" GroupName="QuickView"/>
+                   <RadioButton Name="QuickFirst" GroupName="QuickView"/>
+                   <RadioButton Name="QuickSecond" GroupName="QuickView"/>
+                 </UniformGrid>
+               </Border>
+               <CheckBox Name="QuickMonth" Content="{DynamicResource Lang.MonthlyEstimateOnInnerRing}" Margin="0,0,0,6"/>
+               <CheckBox Name="QuickCredits" Content="{DynamicResource Lang.CreditBalanceOnTaskbar}" Margin="0,0,0,6"/>
+               <CheckBox Name="QuickPlan" Content="{DynamicResource Lang.PlanOnDetailsPage}" Margin="0,0,0,6"/>
+               <TextBlock Name="LookNote" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+               <TextBlock Text="{DynamicResource Lang.Theme}" FontWeight="SemiBold"/>
+               <Border Style="{StaticResource Group}" Margin="0,3,0,6">
+                 <UniformGrid Name="Theme" Rows="1">
+                   <RadioButton Content="{DynamicResource Lang.System}" GroupName="Theme"/>
+                   <RadioButton Content="{DynamicResource Lang.Light}" GroupName="Theme"/>
+                   <RadioButton Content="{DynamicResource Lang.Dark}" GroupName="Theme"/>
+                 </UniformGrid>
+               </Border>
+               <Grid>
+                 <TextBlock Name="PaletteTitle" Text="{DynamicResource Lang.RingAndChartColors}" FontWeight="SemiBold"/>
+                 <TextBlock Name="PaletteName" HorizontalAlignment="Right" Foreground="{DynamicResource Muted}" FontSize="13"/>
+               </Grid>
+               <UniformGrid Name="Palette" Rows="1" Margin="0,3,0,6">
+                 <UniformGrid.Resources>
+                   <Style TargetType="RadioButton">
+                     <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+     <Setter Property="Cursor" Value="Hand"/>
+                     <Setter Property="Template">
+                       <Setter.Value>
+                         <ControlTemplate TargetType="RadioButton">
+                           <Grid Background="Transparent">
+                             <Grid Name="Face" RenderTransformOrigin=".5,.5" Height="38" Margin="2,0">
+                               <Border Name="Rim" BorderBrush="Transparent" BorderThickness="1.5" Background="{DynamicResource Tint}" CornerRadius="13"/>
+                               <Border Name="Wash" Background="{DynamicResource Text}" CornerRadius="13" Opacity="0" IsHitTestVisible="False"/>
+                               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                             </Grid>
+                           </Grid>
+                           <ControlTemplate.Triggers>
+                             <Trigger Property="IsChecked" Value="True"><Setter TargetName="Rim" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+                           </ControlTemplate.Triggers>
+                         </ControlTemplate>
+                       </Setter.Value>
+                     </Setter>
+                   </Style>
+                 </UniformGrid.Resources>
+               </UniformGrid>
+               <Grid>
+                 <Grid.ColumnDefinitions><ColumnDefinition Width="{DynamicResource Lang.StyleLabelWidth}"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                 <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                 <TextBlock Grid.Row="0" Text="{DynamicResource Lang.TaskbarSize}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                 <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource Group}" Margin="0,2">
+                   <UniformGrid Name="BadgeSize" Rows="1">
+                     <RadioButton Content="{DynamicResource Lang.Compact}" GroupName="BadgeSize"/>
+                     <RadioButton Content="{DynamicResource Lang.Standard}" GroupName="BadgeSize"/>
+                     <RadioButton Content="{DynamicResource Lang.Large}" GroupName="BadgeSize"/>
+                   </UniformGrid>
+                 </Border>
+                 <TextBlock Name="RingLabel1" Grid.Row="1" Text="{DynamicResource Lang.RingWeight}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                 <Border Name="RingControl1" Grid.Row="1" Grid.Column="1" Style="{StaticResource Group}" Margin="0,2">
+                   <UniformGrid Name="Weight" Rows="1">
+                     <RadioButton Content="{DynamicResource Lang.Thin}" GroupName="Weight"/>
+                     <RadioButton Content="{DynamicResource Lang.Standard}" GroupName="Weight"/>
+                     <RadioButton Content="{DynamicResource Lang.Bold}" GroupName="Weight"/>
+                   </UniformGrid>
+                 </Border>
+                 <TextBlock Name="RingLabel2" Grid.Row="2" Text="{DynamicResource Lang.RingDirection}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                 <Border Name="RingControl2" Grid.Row="2" Grid.Column="1" Style="{StaticResource Group}" Margin="0,2">
+                   <UniformGrid Name="Direction" Rows="1">
+                     <RadioButton Content="{DynamicResource Lang.Clockwise}" GroupName="Direction"/>
+                     <RadioButton Content="{DynamicResource Lang.Counterclockwise}" GroupName="Direction"/>
+                   </UniformGrid>
+                 </Border>
+               </Grid>
+             </StackPanel>
+             <StackPanel Name="PetOptions" Visibility="Collapsed">
+               <Border CornerRadius="17" Padding="9,6,13,7" Background="{DynamicResource Tint}" Margin="0,0,0,5">
+                 <Grid>
+                   <Grid.ColumnDefinitions><ColumnDefinition Width="94"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                   <Grid Name="PreviewStage" ClipToBounds="True">
+                     <Image Name="PetPreview" Height="100" Width="92" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                            AutomationProperties.Name="{DynamicResource Lang.PetActionPreview}"/>
+                   </Grid>
+                   <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
+                     <Grid>
+                       <TextBlock Name="PetCaption" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
+                                  AutomationProperties.LiveSetting="Polite" TextTrimming="CharacterEllipsis" Margin="0,0,64,0"/>
+                       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                         <Button Name="PreviousPet" Style="{StaticResource Glyph}" Width="28" Height="28"
+                                 AutomationProperties.Name="{DynamicResource Lang.PreviousAction}" ToolTip="{DynamicResource Lang.PreviousActionKey}" Background="{DynamicResource Surface}">
+                           <Path Style="{StaticResource Chevron}" Stroke="{DynamicResource Text}" Tag="Previous" Data="M6,2 L2,6 6,10"/>
+                         </Button>
+                         <Button Name="CyclePet" Style="{StaticResource Glyph}" Width="28" Height="28" Margin="5,0,0,0"
+                                 AutomationProperties.Name="{DynamicResource Lang.NextAction}" ToolTip="{DynamicResource Lang.NextActionKey}" Background="{DynamicResource Surface}">
+                           <Path Style="{StaticResource Chevron}" Stroke="{DynamicResource Text}"/>
+                         </Button>
+                       </StackPanel>
+                     </Grid>
+                     <TextBlock Text="{DynamicResource Lang.ClickToChatDoubleClickFor}" TextWrapping="Wrap" Margin="0,3,0,6"
+                                Foreground="{DynamicResource Muted}" FontSize="12" LineHeight="17"/>
+                     <Grid Name="PetActions">
+                       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                       <Button Name="PlayPet" Height="29" FontSize="12" Padding="4,0" ToolTipService.ShowOnDisabled="True"
+                               Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}">
+                         <StackPanel Orientation="Horizontal">
+                           <Path Fill="{DynamicResource OnAccent}" Data="M1,1 Q1,-.4 2.3,.3 L9,4.4 Q10,5 9,5.6 L2.3,9.7 Q1,10.4 1,9 Z"
+                                 VerticalAlignment="Center" Margin="0,0,6,0"/>
+                           <TextBlock Text="{DynamicResource Lang.Play}" VerticalAlignment="Center"/>
+                         </StackPanel>
+                       </Button>
+                       <Button Name="TryPet" Grid.Column="2" Content="{DynamicResource Lang.TestAlert}" Height="29" FontSize="12" Padding="4,0"
+                               Background="{DynamicResource Surface}" ToolTip="{DynamicResource Lang.PreviewQuotaAlertsWithSampleData}"/>
+                     </Grid>
+                   </StackPanel>
+                 </Grid>
+               </Border>
+               <CheckBox Name="EnablePet" Content="{DynamicResource Lang.ShowDesktopPet}"/>
+               <StackPanel Name="PetControls">
+                 <CheckBox Name="PetRoam" Content="{DynamicResource Lang.WalkAndFlyAround}"/>
+                 <Grid Margin="0,4,0,9">
+                   <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                   <TextBlock Text="{DynamicResource Lang.PetSize}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                   <Border Grid.Column="1" Style="{StaticResource Group}" Margin="0">
+                     <UniformGrid Name="PetSize" Rows="1">
+                       <RadioButton Content="{DynamicResource Lang.Small}" GroupName="PetSize"/>
+                       <RadioButton Content="{DynamicResource Lang.Standard}" GroupName="PetSize"/>
+                       <RadioButton Content="{DynamicResource Lang.Large}" GroupName="PetSize"/>
+                     </UniformGrid>
+                   </Border>
+                 </Grid>
+                 <Border BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+                   <StackPanel>
+                     <TextBlock Text="{DynamicResource Lang.AlertMeWhenQuotaDrops}" FontWeight="SemiBold" Margin="0,0,0,2"/>
+                     <CheckBox Name="PetOuter" Content="{DynamicResource Lang.OuterRing}"/>
+                     <CheckBox Name="PetInner" Content="{DynamicResource Lang.InnerRing}"/>
+                     <TextBlock Text="{DynamicResource Lang.SilentBubblesRespectMuteAndQuiet}" Style="{StaticResource Hint}" Margin="0,2,0,0"/>
+                   </StackPanel>
+                 </Border>
+               </StackPanel>
+             </StackPanel>
+             <StackPanel Name="GeneralOptions" Visibility="Collapsed">
+                 <DockPanel Margin="0,0,0,6">
+                   <TextBlock Text="{DynamicResource Lang.Language}" FontWeight="SemiBold" Width="116" VerticalAlignment="Center"/>
+                   <Border Style="{StaticResource Group}" Margin="0">
+                     <UniformGrid Name="Languages" Rows="1" AutomationProperties.Name="{DynamicResource Lang.Language}">
+                       <RadioButton Name="Chinese" Content="简体中文" GroupName="Language"/>
+                       <RadioButton Name="English" Content="English" GroupName="Language"/>
+                     </UniformGrid>
+                   </Border>
+                 </DockPanel>
+                 <DockPanel Margin="0,0,0,4">
+                   <TextBlock Text="{DynamicResource Lang.BackgroundRefresh}" FontWeight="SemiBold" Width="116" VerticalAlignment="Center"/>
+                   <Border Style="{StaticResource Group}" Margin="0">
+                     <UniformGrid Rows="1" x:Name="Delay">
+                       <RadioButton Content="{DynamicResource Lang.Refresh15}" GroupName="Rate"/>
+                       <RadioButton Content="{DynamicResource Lang.Refresh30}" GroupName="Rate"/>
+                       <RadioButton Content="{DynamicResource Lang.Refresh60}" GroupName="Rate"/>
+                       <RadioButton Content="{DynamicResource Lang.Refresh120}" GroupName="Rate"/>
+                     </UniformGrid>
+                   </Border>
+                 </DockPanel>
+                 <CheckBox Name="AnimateUI" Content="{DynamicResource Lang.Animations}" ToolTip="{DynamicResource Lang.DisabledWhenWindowsAnimationsAreOff}"/>
+                 <CheckBox Name="AutoStart" Content="{DynamicResource Lang.LaunchAtSignIn}"/>
+                 <CheckBox Name="UseHotkeys" Content="{DynamicResource Lang.GlobalShortcuts}"/>
+                 <TextBlock Text="{DynamicResource Lang.CtrlAltTTogglesThePanel}" Style="{StaticResource Hint}" Margin="0,0,0,2"/>
+                 <TextBlock Name="ShortcutError" Visibility="Collapsed" Text="{DynamicResource Lang.ShortcutUnavailableFreeUpTheKey}" Style="{StaticResource Hint}" Foreground="{DynamicResource Danger}" AutomationProperties.LiveSetting="Assertive"/>
+                 <Button Name="Present" Content="{DynamicResource Lang.StartPresentationMode}" ToolTip="{DynamicResource Lang.HideReadingsAndAlertsCtrlShift}" Background="{DynamicResource Tint}" Margin="0,6,0,0"/>
+                 <TextBlock Text="{DynamicResource Lang.HidesThePetReadingsDetailsAnd}" Style="{StaticResource Hint}" Margin="0,5,0,0"/>
+                 <Button Name="SyncFromSettings" Content="{DynamicResource Lang.SyncAndDiagnostics}" Style="{StaticResource LinkAction}" Margin="0,7,0,0"/>
+                 <Button Name="PrivacyButton" Content="{DynamicResource Lang.TermsAndPrivacy}" Style="{StaticResource LinkAction}" Margin="0,7,0,0"/>
+             </StackPanel>
+           </StackPanel>
+         </ScrollViewer>
+       </DockPanel>
+       <DockPanel x:Name="CoffeePage" Visibility="Collapsed">
+         <Grid DockPanel.Dock="Top" Margin="-6,0,-6,12">
+           <Button Name="CoffeeBack" Content="{DynamicResource Lang.Back}" Style="{StaticResource BackAction}"/>
+           <TextBlock Name="CoffeePageTitle" Text="{DynamicResource Lang.CoffeeTitle}" Style="{StaticResource Heading}"/>
+           <Button Name="CoffeeClose" Content="{DynamicResource Lang.Close}" Style="{StaticResource CloseAction}" ToolTip="{DynamicResource Lang.Close}"/>
+         </Grid>
+         <ScrollViewer Name="CoffeeScroll" Style="{StaticResource PageScroll}">
+           <StackPanel Margin="6,0" VerticalAlignment="Center">
+             <Border HorizontalAlignment="Center" Background="White" CornerRadius="17" BorderThickness="1" BorderBrush="{DynamicResource Stroke}">
+               <Image Name="CoffeeImage" Width="276" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                      AutomationProperties.Name="{DynamicResource Lang.CoffeeCode}">
+                 <Image.Clip><RectangleGeometry Rect="0,0,276,375" RadiusX="16" RadiusY="16"/></Image.Clip>
+               </Image>
+             </Border>
+             <TextBlock Text="{DynamicResource Lang.CoffeeScan}" FontSize="15" FontWeight="SemiBold" TextAlignment="Center" Margin="0,16,0,4"/>
+             <TextBlock Text="{DynamicResource Lang.CoffeeThanks}" Style="{StaticResource Hint}" TextAlignment="Center"/>
+           </StackPanel>
+         </ScrollViewer>
+       </DockPanel>
+       <Border Name="Confirmation" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top"
+               Background="{DynamicResource Accent}" CornerRadius="15" Margin="0,1,0,0" Height="30" Padding="10,0,13,0">
+         <StackPanel Orientation="Horizontal">
+           <Path Style="{StaticResource Symbol}" Stroke="{DynamicResource OnAccent}" StrokeThickness="1.7" Data="M4 10.1 L8.2 14.3 L16.5 5.9"/>
+           <TextBlock Name="ConfirmationText" FontWeight="Medium" FontSize="13" VerticalAlignment="Center" Margin="6,0,0,0"
+                      Foreground="{DynamicResource OnAccent}" AutomationProperties.LiveSetting="Polite"/>
+         </StackPanel>
+       </Border>
+     </Grid>
+   </Border>
+ </Grid>
+</Window>
